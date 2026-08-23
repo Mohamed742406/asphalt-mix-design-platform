@@ -8091,6 +8091,13 @@ function collectTabData(tabId){
   }
 
   if(tabId === 'aggGradTab'){
+    // dataFormat marks how the "wret" numbers were entered when this file was
+    // saved. 'cumulative' = current format (cumulative weight retained).
+    // Missing/older files were saved before this format existed and hold the
+    // INDIVIDUAL weight retained per sieve instead — applyTabData() below
+    // detects that and converts them automatically so old files still import
+    // correctly instead of silently producing wrong % passing values.
+    data.dataFormat = 'cumulative';
     aggSieveIds.forEach(id => {
       const el = document.getElementById('aggSieveName_' + id);
       data.aggSieves.push(el ? el.value : '');
@@ -8247,6 +8254,32 @@ function applyTabData(tabId, data, opts){
     sieveNames.forEach(n => addAggSieveMaster(n));
 
     const mats = Array.isArray(data.aggMaterials) && data.aggMaterials.length ? data.aggMaterials : [{}];
+
+    // Files saved before the cumulative-weight update don't carry a
+    // dataFormat tag and hold INDIVIDUAL weight retained per sieve. Convert
+    // those to cumulative on the fly so old saved/shared files still load
+    // with correct % retained / % passing instead of silently misreading
+    // individual weights as cumulative ones.
+    const isOldFormat = data.dataFormat !== 'cumulative';
+    if(isOldFormat && mats.some(m => Array.isArray(m.wret) && m.wret.some(v => v !== '' && v !== undefined))){
+      if(!silent){
+        const lang = getLang();
+        alert(lang === 'ar'
+          ? 'الملف ده محفوظ بصيغة قديمة (وزن فردي لكل منخل). تم تحويل الأرقام تلقائيًا لوزن تراكمي عشان تتوافق مع الجدول الحالي.'
+          : 'This file was saved in the old format (individual weight per sieve). The numbers were automatically converted to cumulative weight to match the current table.');
+      }
+      mats.forEach(m => {
+        if(Array.isArray(m.wret)){
+          let running = 0;
+          m.wret = m.wret.map(v => {
+            const n = parseFloat(v);
+            if(!isNaN(n)) running += n;
+            return v === '' || v === undefined ? v : String(running);
+          });
+        }
+      });
+    }
+
     mats.forEach(m => addAggMaterial(m.name));
     mats.forEach((m, midx) => {
       const matId = aggMatIds[midx];
