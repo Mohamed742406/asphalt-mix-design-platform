@@ -921,6 +921,7 @@
 <div id="aggSieveMasterList" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px;"></div>
 
 <h2 class="i18n" data-en="2. GRADATION PER MATERIAL" data-ar="2. التدرج لكل خامة">2. GRADATION PER MATERIAL</h2>
+<div style="font-size:11.5px; color:#666; margin-bottom:8px; text-align:center;" class="i18n" data-en="Enter the CUMULATIVE weight retained on each sieve (the total weight retained on this sieve and all coarser sieves above it) — not the individual weight retained on that sieve alone." data-ar="الوزن اللي بتدخله لكل منخل هو الوزن التراكمي المحتجز (يعني إجمالي الوزن المحتجز على المنخل ده وكل المناخل الأكبر منه اللي فوقه) — مش الوزن الفردي المحتجز على المنخل نفسه بس.">Enter the CUMULATIVE weight retained on each sieve (the total weight retained on this sieve and all coarser sieves above it) — not the individual weight retained on that sieve alone.</div>
 <div class="btn-row">
   <button class="btn btn-add" onclick="addAggMaterial()">+ <span class="i18n" data-en="ADD MATERIAL" data-ar="إضافة خامة">ADD MATERIAL</span></button>
 </div>
@@ -3617,7 +3618,6 @@ function buildAggSieveRow(matId, sieveId, name){
   tr.innerHTML = `
     <td class="aggSieveLabel" data-sieve="${sieveId}">${name}</td>
     <td><input type="number" step="0.1" class="agg-wret" id="agg_wret_${matId}_${sieveId}" oninput="calcAggGradation(${matId})"></td>
-    <td class="readonly" id="agg_cum_${matId}_${sieveId}">-</td>
     <td class="readonly" id="agg_pctret_${matId}_${sieveId}">-</td>
     <td class="readonly" id="agg_pctpass_${matId}_${sieveId}">-</td>
   `;
@@ -3654,8 +3654,7 @@ function addAggMaterial(name){
         <thead>
           <tr>
             <th class="i18n" data-en="SIEVE" data-ar="المنخل">SIEVE</th>
-            <th class="i18n" data-en="WEIGHT<br>RETAINED (g)" data-ar="الوزن<br>المحتجز (جم)">WEIGHT<br>RETAINED (g)</th>
-            <th class="i18n" data-en="CUM.<br>RETAINED (g)" data-ar="تراكمي<br>محتجز (جم)">CUM.<br>RETAINED (g)</th>
+            <th class="i18n" data-en="CUM.<br>WEIGHT RETAINED (g)" data-ar="الوزن التراكمي<br>المحتجز (جم)">CUM.<br>WEIGHT RETAINED (g)</th>
             <th class="i18n" data-en="%<br>RETAINED" data-ar="%<br>محتجز">%<br>RETAINED</th>
             <th class="i18n" data-en="%<br>PASSING" data-ar="%<br>مار">%<br>PASSING</th>
           </tr>
@@ -3682,21 +3681,33 @@ function removeAggMaterial(matId){
 
 function calcAggGradation(matId){
   const total = parseFloat(document.getElementById('aggMatTotal_' + matId).value);
-  let cum = 0;
+  let prevCum = 0;
   aggSieveIds.forEach(sieveId => {
-    const wRet = parseFloat(document.getElementById(`agg_wret_${matId}_${sieveId}`).value) || 0;
-    cum += wRet;
-    const cumCell = document.getElementById(`agg_cum_${matId}_${sieveId}`);
+    const wInput = document.getElementById(`agg_wret_${matId}_${sieveId}`);
+    const cum = parseFloat(wInput.value) || 0;
     const pctRetCell = document.getElementById(`agg_pctret_${matId}_${sieveId}`);
     const pctPassCell = document.getElementById(`agg_pctpass_${matId}_${sieveId}`);
+
+    // cumulative weight retained must not decrease from one sieve to the next (finer)
+    if(wInput.value !== '' && cum < prevCum - 0.0001){
+      wInput.style.borderColor = '#e53935';
+      wInput.style.background = '#fdecea';
+      wInput.title = getLang() === 'ar'
+        ? 'الوزن التراكمي المدخل أقل من المنخل اللي قبله — لازم يكون تراكمي متزايد (أو ثابت)'
+        : 'Cumulative weight is lower than the previous sieve — it must be non-decreasing';
+    } else {
+      wInput.style.borderColor = '';
+      wInput.style.background = '';
+      wInput.title = '';
+    }
+    if(wInput.value !== '') prevCum = cum;
+
     if(!isNaN(total) && total > 0){
       const pctRet = (cum / total) * 100;
       const pctPass = 100 - pctRet;
-      cumCell.textContent = cum.toFixed(1);
       pctRetCell.textContent = pctRet.toFixed(1);
       pctPassCell.textContent = pctPass.toFixed(1);
     } else {
-      cumCell.textContent = cum.toFixed(1);
       pctRetCell.textContent = '-';
       pctPassCell.textContent = '-';
     }
@@ -3764,11 +3775,14 @@ function fillSampleDataAggGrad(){
   DEFAULT_AGG_SIEVES.forEach(s => addAggSieveMaster(s));
   ['Coarse Agg. (زلط)','Fine Agg. (سن)','Sand (رمل)','Filler (فيلر)'].forEach(n => addAggMaterial(n));
 
+  // wret values below are CUMULATIVE weight retained (g) at each sieve, in order
+  // from the coarsest sieve down to the finest (each value = total weight retained
+  // on that sieve and every coarser sieve above it, out of the total sample weight).
   const sampleData = {
-    'Coarse Agg. (زلط)':  { total: 1000, wret: [0, 20, 380, 570, 20, 5, 3, 1] },
-    'Fine Agg. (سن)':     { total: 1000, wret: [0, 0, 20, 370, 480, 100, 20, 5] },
-    'Sand (رمل)':         { total: 1000, wret: [0, 0, 0, 20, 100, 500, 260, 100] },
-    'Filler (فيلر)':      { total: 500,  wret: [0, 0, 0, 0, 0, 10, 130, 350] }
+    'Coarse Agg. (زلط)':  { total: 1000, wret: [0, 20, 400, 970, 990, 995, 998, 999] },
+    'Fine Agg. (سن)':     { total: 1000, wret: [0, 0, 20, 390, 870, 970, 990, 995] },
+    'Sand (رمل)':         { total: 1000, wret: [0, 0, 0, 20, 120, 620, 880, 980] },
+    'Filler (فيلر)':      { total: 500,  wret: [0, 0, 0, 0, 0, 10, 140, 490] }
   };
 
   aggMatIds.forEach(matId => {
