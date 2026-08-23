@@ -897,6 +897,7 @@
 </h1>
 
 <div class="export-row">
+  <button class="btn btn-final" onclick="generateFinalReportAggGrad()">📋 <span class="i18n" data-en="Final Report" data-ar="التقرير النهائي">Final Report</span></button>
   <button class="btn btn-print" onclick="printTab('aggGradTab')">🖨️ <span class="i18n" data-en="Print / PDF" data-ar="طباعة / PDF">Print / PDF</span></button>
   <button class="btn btn-export" onclick="exportTabToExcel('aggGradTab')"><span class="i18n" data-en="Export to Excel" data-ar="تصدير إلى إكسيل">Export to Excel</span></button>
   <button class="btn btn-save" onclick="saveTabData('aggGradTab')"><span class="i18n" data-en="Save Results" data-ar="حفظ النتائج">Save Results</span></button>
@@ -3574,6 +3575,18 @@ let aggSieveIds = [];
 let aggMatCount = 0;
 let aggMatIds = [];
 
+// Escapes a value before embedding it inside an HTML attribute (e.g. value="...").
+// Needed because sieve names like 3/4" or 1/2" contain a literal double-quote —
+// without this, that quote prematurely closes the attribute and the app silently
+// drops the inch mark from the sieve name everywhere it's displayed or reported.
+function escapeAttr(str){
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function addAggSieveMaster(name){
   aggSieveCount++;
   const id = aggSieveCount;
@@ -3583,7 +3596,7 @@ function addAggSieveMaster(name){
   const chip = document.createElement('div');
   chip.dataset.sieveMaster = id;
   chip.style.cssText = 'display:flex; align-items:center; gap:4px; background:#eef2f7; border:1px solid #cfd8e3; border-radius:6px; padding:3px 5px;';
-  chip.innerHTML = `<input type="text" id="aggSieveName_${id}" value="${label}" oninput="updateAggSieveName(${id})" style="width:60px; text-align:center; border:1px solid #cfd8e3; border-radius:4px; padding:3px; font-size:12px;">
+  chip.innerHTML = `<input type="text" id="aggSieveName_${id}" value="${escapeAttr(label)}" oninput="updateAggSieveName(${id})" style="width:60px; text-align:center; border:1px solid #cfd8e3; border-radius:4px; padding:3px; font-size:12px;">
     <button class="btn btn-remove" style="padding:2px 6px; font-size:10px;" onclick="removeAggSieveMaster(${id})">X</button>`;
   document.getElementById('aggSieveMasterList').appendChild(chip);
 
@@ -3642,7 +3655,7 @@ function addAggMaterial(name){
   block.style.cssText = 'border:1px solid #cfd8e3; border-radius:8px; padding:12px; margin-bottom:16px; background:#fbfcfe;';
   block.innerHTML = `
     <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:8px;">
-      <input type="text" id="aggMatName_${matId}" value="${label}" style="font-weight:700; font-size:14px; color:var(--c-primary); border:1px solid #cfd8e3; border-radius:4px; padding:5px 8px; min-width:180px;">
+      <input type="text" id="aggMatName_${matId}" value="${escapeAttr(label)}" style="font-weight:700; font-size:14px; color:var(--c-primary); border:1px solid #cfd8e3; border-radius:4px; padding:5px 8px; min-width:180px;">
       <div style="display:flex; align-items:center; gap:6px; font-size:12.5px;">
         <span class="i18n" data-en="Total Sample Weight" data-ar="الوزن الكلي للعينة">Total Sample Weight</span>
         <input type="number" step="0.1" id="aggMatTotal_${matId}" oninput="calcAggGradation(${matId})" style="width:90px; text-align:center; border:1px solid #cfd8e3; border-radius:4px; padding:4px;"> gm
@@ -5970,6 +5983,124 @@ function generateFinalReport(silent){
         <div class="fr-sign-item"><span class="fr-sign-label">${L.testedBy}:</span><span class="fr-sign-blank">${tester || ''}</span></div>
         <div class="fr-sign-item"><span class="fr-sign-label">${L.reviewedBy}:</span><span class="fr-sign-blank"></span></div>
         <div class="fr-sign-item"><span class="fr-sign-label">${L.approvedBy}:</span><span class="fr-sign-blank"></span></div>
+      </div>
+    </div>
+  `;
+
+  if(silent) return html;
+  document.getElementById('finalReportContent').innerHTML = html;
+  document.querySelector('.fr-sheet').setAttribute('dir', isAr ? 'rtl' : 'ltr');
+  document.getElementById('frPrintLabel').textContent = isAr ? 'طباعة / PDF' : 'Print / PDF';
+  document.getElementById('frCloseLabel').textContent = isAr ? 'إغلاق' : 'Close';
+  resetFrEditMode();
+  document.getElementById('finalReportOverlay').classList.add('active');
+}
+
+
+/* ================= FINAL REPORT (AGGREGATE GRADATION TAB) ================= */
+function generateFinalReportAggGrad(silent){
+  const lang = getLang();
+  const isAr = lang === 'ar';
+
+  const L = isAr ? {
+    title:'التحليل المنخلي لخامات الركام الأولية — لكل نوع على حدة',
+    reportLabel:'تقرير اختبار', std:'(ASTM C136 / AASHTO T27)',
+    sec1:'1. التدرج لكل خامة', material:'الخامة', totalWt:'الوزن الكلي للعينة',
+    sieve:'المنخل', opening:'فتحة المنخل (مم)', cumRet:'الوزن التراكمي المحتجز (جم)',
+    pctRet:'% محتجز', pctPass:'% مار', lossLabel:'الفقد (الوزن الكلي − آخر وزن تراكمي)',
+    testedBy:'الفاحص بواسطة', reviewedBy:'روجع بواسطة', approvedBy:'اعتمد بواسطة',
+    signature:'التوقيع', date2:'التاريخ',
+    footNote1:'* لا يجوز نسخ هذا التقرير إلا كاملاً وبإذن خطي من المختبر.',
+    footNote2:'* النتائج الواردة في هذا التقرير تخص العينات التي تم اختبارها فقط.',
+    page:'صفحة', noMaterials:'لم يتم إدخال أي خامة بعد.'
+  } : {
+    title:'Sieve Analysis of Raw Aggregate Stockpiles — by Material Type',
+    reportLabel:'TEST REPORT', std:'(ASTM C136 / AASHTO T27)',
+    sec1:'1. GRADATION PER MATERIAL', material:'MATERIAL', totalWt:'Total Sample Weight',
+    sieve:'SIEVE', opening:'SIEVE OPENING (mm)', cumRet:'CUM. WT. RETAINED (gm)',
+    pctRet:'% RETAINED', pctPass:'% PASSING', lossLabel:'Loss (Total Wt. − Last Cum. Wt. Retained)',
+    testedBy:'Tested By', reviewedBy:'Reviewed By', approvedBy:'Approved By',
+    signature:'Signature', date2:'Date',
+    footNote1:'* This report shall not be reproduced except in full without written approval of the laboratory.',
+    footNote2:'* The results in this report relate only to the sample(s) tested.',
+    page:'Page', noMaterials:'No materials have been entered yet.'
+  };
+
+  const tester = fld('agg_tester');
+  const infoEntries = getInfoFieldEntries(['aggInfoTable']);
+
+  let materialsHtml = '';
+  const matBlocks = Array.from(document.querySelectorAll('#aggMaterialsContainer .agg-material-block'));
+  if(!matBlocks.length){
+    materialsHtml = `<div class="fr-note">${L.noMaterials}</div>`;
+  } else {
+    matBlocks.forEach(block => {
+      const nameInput = block.querySelector('input[id^="aggMatName_"]');
+      const totalInput = block.querySelector('input[id^="aggMatTotal_"]');
+      const matName = nameInput ? nameInput.value : '';
+      const totalVal = totalInput ? totalInput.value : '';
+      const totalNum = parseFloat(totalVal);
+
+      let rowsHtml = '';
+      let lastCum = null;
+      Array.from(block.querySelectorAll('tbody tr')).forEach(row => {
+        const sieveName = row.querySelector('.aggSieveLabel') ? row.querySelector('.aggSieveLabel').textContent : '-';
+        const opening = sieveOpeningMap[sieveName] || '-';
+        const cumInput = row.querySelector('input.agg-wret');
+        const cumVal = cumInput ? cumInput.value : '';
+        if(cumVal !== '') lastCum = parseFloat(cumVal);
+        const pctRetCell = row.querySelector('[id^="agg_pctret_"]');
+        const pctPassCell = row.querySelector('[id^="agg_pctpass_"]');
+        rowsHtml += `<tr>
+          <td>${sieveName}</td>
+          <td>${opening}</td>
+          <td>${cumVal || '-'}</td>
+          <td>${pctRetCell ? pctRetCell.textContent : '-'}</td>
+          <td>${pctPassCell ? pctPassCell.textContent : '-'}</td>
+        </tr>`;
+      });
+
+      let lossHtml = '';
+      if(!isNaN(totalNum) && totalNum > 0 && lastCum !== null){
+        const loss = totalNum - lastCum;
+        const lossPct = (loss / totalNum) * 100;
+        lossHtml = `<div class="fr-cond-row"><span class="fr-cl">${L.lossLabel}</span><span>${loss.toFixed(1)} gm  (${lossPct.toFixed(2)}%)</span></div>`;
+      }
+
+      materialsHtml += `
+        <div class="fr-section-title">${matName || '-'}</div>
+        <div class="fr-cond-row"><span class="fr-cl">${L.totalWt}</span><span>${totalVal || '-'} gm</span></div>
+        <table class="fr-table">
+          <thead><tr><th>${L.sieve}</th><th>${L.opening}</th><th>${L.cumRet}</th><th>${L.pctRet}</th><th>${L.pctPass}</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        ${lossHtml}
+      `;
+    });
+  }
+
+  const html = `
+    <div class="fr-header">
+      <span class="fr-report-label">${L.reportLabel}</span>
+      <h1>${L.title}</h1>
+      <div class="fr-std-row"><span class="fr-std">${L.std}</span></div>
+    </div>
+    <div class="fr-body">
+      ${renderFrInfoGrid(infoEntries)}
+
+      <div class="fr-section-title" style="margin-bottom:0;">${L.sec1}</div>
+      ${materialsHtml}
+
+      <div class="fr-sign-row">
+        <div class="fr-sign-item"><span class="fr-sign-label">${L.testedBy}:</span><span class="fr-sign-blank">${tester || ''}</span></div>
+        <div class="fr-sign-item"><span class="fr-sign-label">${L.reviewedBy}:</span><span class="fr-sign-blank"></span></div>
+        <div class="fr-sign-item"><span class="fr-sign-label">${L.approvedBy}:</span><span class="fr-sign-blank"></span></div>
+      </div>
+
+      <div style="margin-top:16px; padding-top:8px; border-top:1px solid #e0e6ec; font-size:9.5px; color:#666; line-height:1.6;">
+        <div>${L.footNote1}</div>
+        <div>${L.footNote2}</div>
+        <div style="text-align:${isAr?'left':'right'}; margin-top:4px;">${L.page} 1 / 1</div>
       </div>
     </div>
   `;
