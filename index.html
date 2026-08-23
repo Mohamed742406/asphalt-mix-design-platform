@@ -8867,6 +8867,26 @@ async function exportTabToExcel(tabId){
         processTable(summaryTable);
       }
     }
+    else if(child.id === 'aggMaterialsContainer'){
+      const isArNow = getLang() === 'ar';
+      const matBlocks = Array.from(child.querySelectorAll(':scope > .agg-material-block'));
+      matBlocks.forEach(block => {
+        const nameInput = block.querySelector('input[id^="aggMatName_"]');
+        const totalInput = block.querySelector('input[id^="aggMatTotal_"]');
+        const matName = nameInput ? nameInput.value : '';
+        const totalVal = totalInput ? totalInput.value : '';
+        const totalLabel = isArNow ? 'الوزن الكلي للعينة' : 'Total Sample Weight';
+        const titleText = matName + (totalVal ? `  (${totalLabel}: ${totalVal} gm)` : '');
+
+        const row = sheet.addRow([titleText]);
+        sheet.mergeCells(currentRow, 1, currentRow, 9);
+        styleCell(row.getCell(1), {bold:true, fontColor:'FFFFFFFF', fill:themeHex6(), align:'center', size:12});
+        currentRow++;
+
+        const table = block.querySelector('table');
+        if(table) processTable(table);
+      });
+    }
     else if(child.id === 'qtyLayersContainer'){
       const isArNow = getLang() === 'ar';
       const layerBlocks = Array.from(child.querySelectorAll(':scope > .agg-material-block'));
