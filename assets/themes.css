@@ -1,0 +1,64 @@
+/* ===== نظام الثيمات: وضع نهاري/ليلي (data-mode) + لون مميز (data-accent) على <html> ===== */
+/* اللون المميز */
+html[data-accent="blue"]{--acc:#3a5a8c;--acc2:#2f4b75;--ol:#3a5a8c}
+html[data-accent="green"]{--acc:#2e7d5b;--acc2:#1f5c43;--ol:#2e7d5b}
+html[data-accent="maroon"]{--acc:#8c3a56;--acc2:#63263c;--ol:#8c3a56}
+html[data-accent="sand"]{--acc:#b07d2b;--acc2:#7d5717;--ol:#b07d2b}
+/* العناصر الملوّنة تتبع اللون المميز */
+#profileBar,.tab-bar{background:var(--acc2)}
+#elkBanner{background:linear-gradient(135deg,var(--acc2),var(--acc) 60%,var(--acc2)) !important}
+.a-tbl th{background:var(--acc)}
+.sb-item.sb-active{background:var(--act)!important;border-right-color:var(--acc)!important;color:var(--acc2)!important}
+#profileBar{background:var(--acc2)}
+#specGuidePanel h3{color:var(--acc2)!important}
+.tab-bar .tb-btn:hover{background:#fff;color:var(--acc2)}
+
+/* ===== الوضع الليلي ===== */
+html[data-mode="dark"]{
+ --bg:#12161d;--card:#1c222c;--act:#252d3a;--acc:#5b7fb8;--acc2:#3d5a8c;--txt:#e6eaf1;--bd:#333d4d;--th:#20272f;
+}
+html[data-mode="dark"] body, html[data-mode="dark"] body.bg-gray-100{background:var(--bg)!important;color:var(--txt)!important}
+html[data-mode="dark"] .section-card,
+html[data-mode="dark"] [class*="bg-white"]{background:var(--card)!important;color:var(--txt)}
+html[data-mode="dark"] [class*="bg-gray-50"],html[data-mode="dark"] [class*="bg-gray-100"]{background:var(--card)!important}
+html[data-mode="dark"] [class*="text-gray-800"],html[data-mode="dark"] [class*="text-gray-900"],
+html[data-mode="dark"] [class*="text-gray-700"]{color:var(--txt)!important}
+html[data-mode="dark"] [class*="text-gray-500"],html[data-mode="dark"] [class*="text-gray-600"]{color:#9aa6b8!important}
+html[data-mode="dark"] .a-tbl td{border-color:#3a4454;color:var(--txt)}
+html[data-mode="dark"] .a-tbl td.calc{background:#232b37;border-color:#3a4454;color:#f3f6fb}
+html[data-mode="dark"] .a-tbl input,html[data-mode="dark"] .a-tbl select,
+html[data-mode="dark"] .a-grid input,html[data-mode="dark"] .a-grid select,
+html[data-mode="dark"] input,html[data-mode="dark"] select,html[data-mode="dark"] textarea{
+ background:#161b23!important;color:#eef1f6!important;border-color:#46536a!important}
+html[data-mode="dark"] .a-grid label{color:#c3cddb}
+html[data-mode="dark"] .a-note{color:#93a0b4}
+html[data-mode="dark"] .a-src{background:#2a3342;color:#a9c1e8}
+html[data-mode="dark"] .a-warn{background:#3a2f10;border-color:#a97b12;color:#f3d38a}
+html[data-mode="dark"] .a-ok{background:#12301c;border-color:#2c7a44;color:#9adfb4}
+html[data-mode="dark"] .a-demo{background:#1e2440;border-color:#5f68c9;color:#b9c0f5}
+html[data-mode="dark"] #sidebarNav{background:#171c24!important;border-left-color:#2c3542!important}
+html[data-mode="dark"] #sidebarLogo .logo-title{color:var(--txt)!important}
+html[data-mode="dark"] .sb-item{color:var(--txt)!important}
+html[data-mode="dark"] .sb-item:hover{background:#202834!important}
+html[data-mode="dark"] .sb-item.sb-active{background:#26303f!important;color:#9cc0f5!important}
+html[data-mode="dark"] .sb-group-label{color:#7c8a9e!important}
+html[data-mode="dark"] .sb-std{color:#6b7a9a!important}
+html[data-mode="dark"] #collapseBtn{background:#20272f!important;color:var(--txt)!important;border-color:#333d4d!important}
+html[data-mode="dark"] #profileBar select{background:#161b23;color:#eef1f6;border-color:#46536a}
+html[data-mode="dark"] .elk-panel,html[data-mode="dark"] .home-card{background:var(--card)!important;border-color:var(--bd)!important;color:var(--txt)}
+html[data-mode="dark"] canvas{background:#fff;border-radius:8px}
+/* ورقة التقرير تبقى «ورقًا» أبيض في الوضعين */
+html[data-mode="dark"] .report-sheet,html[data-mode="dark"] .report-sheet [class*="bg-white"]{background:#fff!important;color:#1f2937!important}
+html[data-mode="dark"] .report-sheet .a-tbl td{background:#fff!important;color:#1f2937!important;border-color:#cbd5e1!important}
+html[data-mode="dark"] .report-sheet .a-tbl th{background:var(--acc2)!important;color:#fff!important}
+html[data-mode="dark"] .report-sheet .a-note{color:#475569}
+html[data-mode="dark"] .report-sheet input{color:#1f2937!important}
+
+/* ===== وضوح الخط والحقول (طلب المستخدم) ===== */
+.a-grid input,.a-grid select{font-size:1rem;padding:8px 10px}
+.a-tbl input,.a-tbl select{font-size:.95rem;padding:5px}
+.a-grid label{color:#1f2937;font-size:.9rem}
+html[data-mode="dark"] .a-grid label{color:#c3cddb}
+.a-tbl{font-size:.92rem}
+input::placeholder{color:#94a3b8;opacity:.9}
+@media(max-width:768px){.a-grid input,.a-grid select,.a-tbl input{font-size:1rem;min-height:40px}}

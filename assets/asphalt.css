@@ -1,0 +1,112 @@
+#elkBanner{position:relative;background:linear-gradient(135deg,#2f4b75,#3a5a8c 60%,#1f3556) !important;min-height:150px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.5)}
+#elkBanner picture,#elkBanner img{display:block;width:100%;height:auto}
+#elkBanner img{max-height:300px;object-fit:cover;object-position:0 40%}
+#elkBanner .bn-txt{position:relative;width:auto;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:20px 28px;direction:rtl;text-align:right}
+#elkBanner .bn-t{color:#fff !important;font-family:'Cairo',sans-serif;font-weight:800;color:#fff;line-height:1.3;font-size:clamp(.95rem,1.8vw,1.5rem);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#elkBanner .bn-e{font-family:'Cairo',sans-serif;color:#f6f7f9;font-size:clamp(.6rem,.9vw,.8rem);direction:ltr;text-align:right}
+#elkBanner .bn-chip{background:rgba(255,255,255,.18) !important;border:1px solid rgba(255,255,255,.4);color:#fff;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:6px}
+@media(max-width:760px){#elkBanner img{height:190px;object-position:34% 50%}#elkBanner .bn-txt{position:static;width:auto;padding:10px 14px;background:#2f4b75}}
+#profileBar{background:#2f4b75;color:#fff;padding:8px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:100;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#profileBar .pb-label{font-weight:700;font-size:.85rem}
+#profileBar select{background:#fff;color:#1f2937;border-radius:8px;padding:4px 10px;font-family:inherit;font-weight:700}
+#profileBar .pb-status{font-size:.78rem;opacity:.9}
+.tab-section{padding:16px}
+.tab-bar{background:#2f4b75;border-radius:10px;margin-bottom:16px;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.tab-bar .tb-title{color:#fff;font-size:.9rem;font-weight:700}
+.tb-btn{background:#3a5a8c;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit}
+.tb-btn:hover{filter:brightness(1.15)}
+.tb-btn.warn{background:#8c3a3a}
+.a-tbl{width:100%;border-collapse:collapse;font-size:.85rem}
+.a-tbl th{background:#3a5a8c;color:#fff;padding:6px;border:1px solid #cbd5e1;font-weight:700}
+.a-tbl td{padding:4px 6px;border:1px solid #cbd5e1;text-align:center}
+.a-tbl input{width:100%;min-width:70px;text-align:center;border:1px solid #cbd5e1;border-radius:4px;padding:3px;background:#fff;direction:ltr}
+.a-tbl .calc{background:#f1f5f9;font-weight:700}
+.a-note{font-size:.78rem;color:#475569}
+.a-warn{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:.85rem}
+.a-ok{background:#dcfce7;border:1px solid #22c55e;color:#14532d;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:.85rem}
+.a-bad{background:#fee2e2;border:1px solid #ef4444;color:#7f1d1d;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:.85rem}
+.a-demo{background:#e0e7ff;border:1px dashed #6366f1;color:#312e81;border-radius:8px;padding:6px 12px;margin:6px 0;font-size:.82rem}
+.a-src{font-size:.72rem;color:#64748b;display:inline-block;background:#f1f5f9;border-radius:10px;padding:0 7px;margin-inline-start:6px}
+.a-nosrc{font-size:.72rem;color:#92400e;background:#fef3c7;border-radius:10px;padding:0 7px}
+.a-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.a-grid label{display:block;font-size:.82rem;font-weight:700;color:#374151;margin-bottom:2px}
+.a-grid input,.a-grid select{width:100%;border:2px solid #cbd5e1;border-radius:8px;padding:6px 8px;background:#fff}
+.a-mat{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:16px;background:#fbfcfe}
+.a-soon{text-align:center;padding:60px 20px;color:#475569}
+.report-sheet{display:none}
+@media print{
+ #elkBanner,#sidebarNav,#profileBar,.tab-bar,.no-print{display:none !important}
+ .tab-section.hidden{display:none !important}
+ body{background:#fff}
+ .a-tbl input{border:none}
+}
+.report-sheet{display:block;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:18px;margin-top:16px}
+.report-sheet h2{font-size:1.1rem;font-weight:800;color:#2f4b75;border-bottom:2px solid #3a5a8c;padding-bottom:4px;margin-bottom:8px}
+.rpt-trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;font-size:.82rem;margin:8px 0}
+.rpt-trio div{background:#f1f5f9;border-radius:6px;padding:4px 8px}
+@media print{
+ body.print-report .tab-section>*:not(.report-sheet){display:none !important}
+ body.print-report .report-sheet{border:none;padding:0}
+ @page{size:A4;margin:12mm}
+}
+
+/* ===== أنماط التقرير الأربعة (زر «نمط التقرير» في شريط كل تبويب) ===== */
+/* 1) كلاسيكي: الشكل الحالي (الافتراضي) — لا قواعد إضافية */
+/* 2) رسمي: ترويسة داكنة وجداول كاملة الحدود */
+.rpt-formal .report-sheet h2{background:#1f3a5f;color:#fff;padding:8px 12px;border-bottom:none;border-radius:6px 6px 0 0;font-size:1.05rem}
+.rpt-formal .rpt-trio div{background:#fff;border:1px solid #9ca3af;border-radius:0}
+.rpt-formal .report-sheet .a-tbl th{background:#e5e7eb;color:#111827;border:1px solid #6b7280}
+.rpt-formal .report-sheet .a-tbl td{border:1px solid #6b7280}
+.rpt-formal .report-sheet{border:2px solid #1f3a5f;border-radius:6px}
+/* 3) مختصر: خط أصغر وتباعد ضيق للتقارير الطويلة */
+.rpt-compact .report-sheet{font-size:.78rem;padding:10px}
+.rpt-compact .report-sheet h2{font-size:.95rem;margin-bottom:4px;padding-bottom:2px}
+.rpt-compact .rpt-trio{font-size:.72rem;gap:3px;margin:4px 0}
+.rpt-compact .rpt-trio div{padding:2px 6px}
+.rpt-compact .report-sheet .a-tbl th,.rpt-compact .report-sheet .a-tbl td{padding:2px 4px;font-size:.72rem}
+.rpt-compact .report-sheet .a-note{font-size:.68rem;margin-top:4px}
+/* 4) مؤطر: إطار مزدوج وعنوان موسَّط */
+.rpt-frame .report-sheet{border:3px double #2f4b75;border-radius:4px;padding:22px}
+.rpt-frame .report-sheet h2{text-align:center;border-bottom:3px double #2f4b75;padding-bottom:6px}
+.rpt-frame .rpt-trio div{background:#fff;border:1.5px solid #2f4b75;border-radius:8px;text-align:center}
+.rpt-frame .report-sheet .a-tbl th{background:#eef2f8;border:1.5px solid #2f4b75}
+.rpt-frame .report-sheet .a-tbl td{border:1px solid #64748b}
+@media print{
+ .rpt-formal .report-sheet h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .rpt-formal .report-sheet .a-tbl th,.rpt-frame .report-sheet .a-tbl th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.a-tbl th input{color:#111827;font-weight:700}.a-tbl th .a-note{color:#e2e8f0}
+
+/* ===== نمط الخلايا والأزرار المجوفة (outlined) — عالمي ===== */
+:root{--ol:#3a5a8c;--ol-soft:#cbd5e1;--ol-danger:#b42318}
+.tb-btn{background:transparent;color:var(--ol);border:1.5px solid var(--ol);border-radius:8px;padding:5px 12px;transition:background .15s,color .15s,box-shadow .15s}
+.tb-btn:hover{filter:none;background:var(--ol);color:#fff}
+.tb-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,90,140,.25)}
+.tb-btn.warn{background:transparent;color:var(--ol-danger);border-color:var(--ol-danger)}
+.tb-btn.warn:hover{background:var(--ol-danger);color:#fff}
+.a-tbl input,.a-tbl select,.a-grid input,.a-grid select,#profileBar select{background:transparent;border:1.5px solid var(--ol-soft);border-radius:8px;padding:4px 8px;box-shadow:none;transition:border-color .15s,box-shadow .15s}
+.a-tbl input:hover,.a-tbl select:hover,.a-grid input:hover,.a-grid select:hover{border-color:#94a3b8}
+.a-tbl input:focus,.a-tbl select:focus,.a-grid input:focus,.a-grid select:focus{outline:none;border-color:var(--ol);box-shadow:0 0 0 3px rgba(58,90,140,.18)}
+.a-tbl input:disabled{background:transparent!important;border-style:dashed;opacity:.55}
+.a-tbl td.calc{background:transparent;border:1.5px solid var(--ol-soft);font-weight:700;color:#0f172a}
+.a-tbl td{border-color:var(--ol-soft)}
+@media print{.a-tbl input,.a-tbl select{border:none}.a-tbl td.calc{border:1px solid #cbd5e1}}
+.tab-bar .tb-btn{color:#fff;border-color:rgba(255,255,255,.75)}
+.tab-bar .tb-btn:hover{background:#fff;color:#2f4b75}
+.tab-bar .tb-btn.warn{color:#fecaca;border-color:#fca5a5}
+.tab-bar .tb-btn.warn:hover{background:#fca5a5;color:#7f1d1d}
+
+/* ===== التقارير بالإنجليزية: اتجاه الورقة من اليسار لليمين (الواجهة تبقى عربية) ===== */
+.report-sheet{direction:ltr;text-align:left}
+.report-sheet .rpt-trio div{text-align:left}
+.rpt-frame .report-sheet h2{text-align:center}
+.rpt-frame .report-sheet .rpt-trio div{text-align:center}
+
+/* cover image + logo */
+#elkBanner{background:#1b2a44 !important;min-height:0}
+#elkBanner .bn-pic{display:block;line-height:0}
+#elkBanner .bn-pic img{width:100%;height:clamp(240px,36vw,500px);max-height:none;object-fit:cover;object-position:50% 60%}
+#elkBanner .bn-txt{display:none}
+@media(max-width:760px){#elkBanner .bn-pic img{height:auto;aspect-ratio:1600/685;object-fit:contain}#elkBanner .bn-txt{display:flex;position:static;width:auto;padding:10px 14px;background:#2f4b75}}
+#sidebarLogo .logo-img{display:block;width:100%;max-width:170px;height:auto;aspect-ratio:1/1;object-fit:contain;margin:0 auto 8px;background:#fff;border-radius:10px;padding:3px}
+#sidebarNav.collapsed #sidebarLogo{display:none}
