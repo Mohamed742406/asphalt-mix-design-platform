@@ -39,7 +39,9 @@ function parseTrios(sheet){
   sheet.querySelectorAll('.rpt-trio').forEach(t => {
     const kids = [...t.children]; const pairs = kids.map(k => { const tx = k.textContent.trim(); const i = tx.indexOf(':'); return i > 0 ? [tx.slice(0,i).trim(), tx.slice(i+1).trim()] : [tx, '']; });
     if (pairs.length && pairs[0][0] === 'Profile') { head = { profile: pairs[0][1], method: (pairs[1]||[])[1] || '', ref: (pairs[2]||[])[1] || '' }; drop.push(t); return; }
-    if (pairs.length && pairs.every(p => CONSUMED.includes(p[0]))) { pairs.forEach(p => { if (!(p[0] in map)) map[p[0]] = p[1]; }); drop.push(t); }
+    if (pairs.length && pairs.every(p => CONSUMED.includes(p[0]))) { pairs.forEach(p => { if (!(p[0] in map)) map[p[0]] = p[1]; }); drop.push(t); return; }
+    /* صندوق مختلط: انقل الحقول الموجودة في الرأس (Project/Source/Date/Tested by...) إلى الرأس وأبقِ حقول الاختبار نفسه */
+    if (pairs.some(p => CONSUMED.includes(p[0]))) { kids.forEach((k, i) => { const p = pairs[i]; if (CONSUMED.includes(p[0])) { if (!(p[0] in map)) map[p[0]] = p[1]; k.remove(); } }); if (!t.children.length) drop.push(t); }
   });
   return { map, drop, head };
 }
@@ -64,7 +66,7 @@ function build(sheet, tab){
    ${row('Sampling Method*', f('sampMethod'), 'Sample Rec. Date', f('recDate'))}
    ${row('Project*', dash(m['Project']), 'Sampling Date*', dash(m['Date sampled'] || m['Date']))}
    ${row('Source*', f('source') || dash(m['Source']), 'Testing Date', dash(m['Date tested']))}
-   ${row('Location*', f('location'), 'Sample ID', dash(m['Sample']))}
+   ${row('Location*', f('location'), 'Sample ID', dash(m['Sample']) || dash(window.SAMPID && SAMPID.get(tab)))}
    ${row('Env. Conditions (T ºC)', f('envT'), 'Env. Conditions (Humidity %)', f('envH'))}
    ${row('Permit No.*', f('permit'), 'Reported Date', f('repDate'))}
    ${row('Testing Venue', f('venue'), 'Description', dash(m['Material']))}

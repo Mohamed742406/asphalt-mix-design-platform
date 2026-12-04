@@ -62,3 +62,18 @@ html[data-mode="dark"] .a-grid label{color:#c3cddb}
 .a-tbl{font-size:.92rem}
 input::placeholder{color:#94a3b8;opacity:.9}
 @media(max-width:768px){.a-grid input,.a-grid select,.a-tbl input{font-size:1rem;min-height:40px}}
+
+/* ===== v25: تباين خانات الإدخال (إدخال/قائمة/نص متعدد) في الوضعين، خارج نمط Pro ===== */
+:root{--fld-bg:#fcfcfd;--fld-tx:#1f2430;--fld-ph:#6b7688;--fld-bd:#b9c6dc}
+html[data-mode="dark"]{--fld-bg:#151922;--fld-tx:#eef1f6;--fld-ph:#8f9bb0;--fld-bd:#46536a}
+html body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=button]):not([type=color]):not(.lg *):not(.report-sheet *),
+html body select:not(.lg *):not(.report-sheet *),
+html body textarea:not(.lg *):not(.report-sheet *){
+ background-color:var(--fld-bg)!important;color:var(--fld-tx)!important;-webkit-text-fill-color:var(--fld-tx)!important;caret-color:var(--fld-tx);border-color:var(--fld-bd)!important}
+html body input:not(.lg *):not(.report-sheet *)::placeholder,html body textarea:not(.lg *):not(.report-sheet *)::placeholder{color:var(--fld-ph)!important;-webkit-text-fill-color:var(--fld-ph)!important;opacity:1}
+html body select:not(.lg *):not(.report-sheet *) option{background:var(--fld-bg);color:var(--fld-tx)}
+html body input:disabled:not(.lg *),html body select:disabled:not(.lg *),html body textarea:disabled:not(.lg *){opacity:.6}
+/* داخل الورقة المطبوعة: خلفية بيضاء وحبر داكن في الوضعين */
+html body .report-sheet input,html body .report-sheet select,html body .report-sheet textarea{background-color:#fff!important;color:#1f2937!important;-webkit-text-fill-color:#1f2937!important}
+/* نمط Pro: خلفية داكنة ونص فاتح ثابتان، والقوائم المنسدلة مقروءة */
+html body .lg input:not([type=checkbox]):not([type=radio]):not(.readonly),html body .lg select,html body .lg textarea{background-color:#0d1728!important;color:#e7edf6!important;-webkit-text-fill-color:#e7edf6!important}
