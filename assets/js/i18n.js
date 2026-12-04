@@ -75,6 +75,10 @@ const RX = [
 [/^الفرق بين النتيجتين ([\d.]+) يتجاوز (\d+)% من متوسطهما \(([\d.]+)\) \((.*)، مشغل واحد\)\.$/, (m)=>'The difference between the two results, '+m[1]+', exceeds '+m[2]+'% of their average ('+m[3]+') ('+m[4]+', single operator).'],
 [/^الدقة المنشورة \(12\.1\) للركام الخشن عند فقد (\d+) إلى (\d+)% لهذا الملح، والمتوسط الحالي خارجه أو الركام ناعم\.$/, (m)=>'The published precision (12.1) applies to coarse aggregate with loss of '+m[1]+' to '+m[2]+'% for this salt; the current average is outside it or the aggregate is fine.'],
 [/^الفحص النوعي للجزء (.*): مجموع الحبيبات المتأثرة أكبر من العدد قبل الاختبار\.$/, (m)=>'Qualitative examination of '+m[1]+': the affected particles exceed the number before the test.'],
+[/^تعذر نشر (\d+) تقرير \(يُطبع بدون QR\): (.*)$/, (m)=>'Could not publish '+m[1]+' report(s) (printing without QR): '+(trText(m[2])||m[2])],
+[/^(?:مجموعة (\d+): )?فراغات الهواء ([\d.]+)% ≥ ([\d.]+)%: خلطة مفتوحة، تُحدد الكثافة من أبعاد العينة وتُعاد \((.*)\)\.$/, (m)=>(m[1]?'Set '+m[1]+': ':'')+'Air voids '+m[2]+'% ≥ '+m[3]+'%: open mix, density is taken from specimen dimensions and repeated ('+m[4]+').'],
+[/^نسبة البيتومين ([\d.]+)% خارج حدود التصميم ([\d.]+) إلى ([\d.]+)% \(قيمة يدخلها المستخدم\)\.$/, (m)=>'Bitumen content '+m[1]+'% is outside the design limits '+m[2]+' to '+m[3]+'% (user-entered value).'],
+[/^Gmm المحسوب \(عند Pb = (.+)%\)$/, m=>'Calculated Gmm (at Pb = '+m[1]+'%)'],
 [/^عينة (\d+)$/, (m)=>'Sample '+m[1]],
 [/^المصدر: (.*)$/, (m)=>'Source: '+(trText(m[1])||m[1].replace(/\.$/,''))+(m[1].endsWith('.')?'.':'')]
 ];

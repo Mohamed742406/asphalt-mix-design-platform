@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>التحقق من التقرير — Report verification</title>
+<script src="fbconfig.js"></script>
+<script src="assets/js/latin.js"></script>
+<link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/asphalt.css">
+<style>
+body{background:#f1f5f9!important;color:#0f172a;margin:0;font-family:Cairo,Tahoma,Arial,sans-serif;min-height:0!important;padding:0!important}
+.vw{max-width:900px;margin:0 auto;padding:12px}
+.vb{border-radius:10px;padding:12px 14px;font-weight:800;font-size:1.05rem;margin-bottom:10px;line-height:1.6;overflow-wrap:anywhere}
+.vb small{display:block;font-weight:600;font-size:.82rem;opacity:.9}
+.ok{background:#dcfce7;color:#14532d;border:2px solid #16a34a}.bad{background:#fee2e2;color:#7f1d1d;border:2px solid #dc2626}.old{background:#fef9c3;color:#713f12;border:2px solid #ca8a04}.wait{background:#e2e8f0;color:#334155;border:2px solid #94a3b8}
+.vm{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem;line-height:1.9;overflow-wrap:anywhere}
+.vm bdi{unicode-bidi:isolate}
+.vf{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.vf input{flex:1 1 160px;min-width:0;border:1px solid #94a3b8;border-radius:8px;padding:8px;direction:ltr;text-align:left;font-family:monospace}
+.vf button{background:#3a5a8c;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+#rep{background:#fff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;direction:ltr}
+#rep .report-sheet{margin:0 auto!important;transform-origin:top left}
+</style>
+</head>
+<body class="print-report">
+<div class="vw">
+ <div id="banner" class="vb wait">جارٍ التحقق... <small>Verifying...</small></div>
+ <div id="meta" class="vm" style="display:none"></div>
+ <div id="rwrap" class="tab-section" style="display:none;padding:0"><div id="rep"></div></div>
+</div>
+<script>
+(function(){
+const FB = window.ELK_FB || {}, COL = 'asphalt_reports';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+async function sha(s){ if (window.crypto && crypto.subtle) return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); return null; }
+const norm = t => t.replace(/\s+/g,' ').trim();
+const get = tok => fetch('https://firestore.googleapis.com/v1/projects/' + FB.projectId + '/databases/(default)/documents/' + COL + '/' + encodeURIComponent(tok)).then(r => r.status === 404 ? null : r.json().then(j => { if (!r.ok) throw new Error((j.error && j.error.message) || r.status); return j; }));
+const f = (d, k) => (d.fields && d.fields[k] && d.fields[k].stringValue) || '';
+function nice(iso){ try { const d = new Date(iso); return d.toLocaleDateString('en-GB', {year:'numeric',month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'}); } catch(e){ return iso; } }
+function banner(c, a, b){ const el = $('banner'); el.className = 'vb ' + c; el.innerHTML = a + '<small>' + b + '</small>'; }
+function fit(){ const sh = document.querySelector('#rep .report-sheet'); if (!sh) return; sh.style.zoom = ''; const w = $('rep').clientWidth, need = sh.scrollWidth; if (need > w) sh.style.zoom = (w / need).toFixed(3); }
+function clean(html){ const d = new DOMParser().parseFromString(html, 'text/html'); d.querySelectorAll('script,iframe,object,embed,link').forEach(n => n.remove()); d.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }); }); return d.body.innerHTML; }
+async function run(){
+  const tok = new URLSearchParams(location.search).get('t');
+  if (!tok) return banner('bad', 'رابط غير صالح', 'Invalid link');
+  if (!FB.projectId) return banner('bad', 'إعدادات الخادم غير مضبوطة', 'Server not configured');
+  let d; try { d = await get(tok); } catch(e) { return banner('bad', 'تعذر الاتصال بالسجل', 'Could not reach the registry: ' + esc(e.message)); }
+  if (!d) return banner('bad', 'لا يوجد تقرير بهذا الرابط', 'No report was found for this link');
+  const id = f(d,'id'), fp = f(d,'fp'), hfp = f(d,'hfp'), html = f(d,'html'), at = f(d,'at'), st = f(d,'status'), nxt = f(d,'supersededBy'), title = f(d,'title');
+  const h2 = await sha(html); const intact = h2 == null ? null : (h2 === hfp);
+  $('rep').innerHTML = clean(html); $('rwrap').style.display = ''; fit(); window.addEventListener('resize', fit);
+  const m = $('meta'); m.style.display = '';
+  m.innerHTML = '<div>رقم التقرير / Report ID: <b><bdi dir="ltr">' + esc(id) + '</bdi></b></div><div>تاريخ الإصدار / Issued: <bdi dir="ltr">' + esc(nice(at)) + '</bdi></div>' + (title ? '<div>الاختبار / Test: <bdi dir="ltr">' + esc(title) + '</bdi></div>' : '')
+   + '<div>البصمة / Fingerprint: <b><bdi dir="ltr" style="font-family:monospace">' + esc(fp.slice(0,8).toUpperCase()) + '</bdi></b></div>'
+   + '<div>فحص النسخة المخزنة / Stored copy check: ' + (intact === null ? 'غير متاح في هذا المتصفح' : (intact ? 'سليمة، تطابق بصمتها' : 'لا تطابق بصمتها')) + '</div>'
+   + '<div class="vf"><input id="fpin" placeholder="اكتب بصمة الإصبع / type the fingerprint" maxlength="64" autocomplete="off"><button id="fpb">تحقق</button></div><div id="fpr" style="font-weight:700"></div>';
+  $('fpb').onclick = () => { const v = $('fpin').value.trim().toLowerCase(), r = $('fpr'); if (!v) { r.textContent = ''; return; } const ok = v.length >= 6 && fp.toLowerCase().startsWith(v); r.style.color = ok ? '#15803d' : '#b91c1c'; r.textContent = ok ? 'البصمة مطابقة ✓ / Fingerprint matches' : 'البصمة غير مطابقة ✗ / Does not match'; };
+  if (intact === false) banner('bad', 'النسخة المخزنة لا تطابق بصمتها', 'Stored copy does not match its fingerprint');
+  else if (st === 'superseded') banner('old', 'استُبدل هذا التقرير بنسخة أحدث' + (nxt ? ' — <a href="verify.html?t=' + encodeURIComponent(nxt) + '">عرض النسخة الأحدث</a>' : ''), 'This report was replaced by a newer version');
+  else banner('ok', 'التقرير الأصلي — يطابق السجل', 'Original report — matches the registry');
+}
+run();
+})();
+</script>
+</body></html>

@@ -59,23 +59,28 @@ function specFor(r){
   const c = current(); if (c && c.kind === 'custom') { const v = S.manual[r.k]||{}; return { lo:num(v.lo), hi:num(v.hi) }; }
   if (!r.spec) return null; return { lo:r.spec[0], hi:r.spec[1] };
 }
-function html(){
-  return tabBar('Design','تصميم الخلطة (JMF) — حفظ / استيراد') + `
-  <div class="section-card p-6 mb-6"><h2 class="text-2xl font-bold text-gray-800">تصميم الخلطة — Job Mix Formula (التدرج المجمّع وحدود JMF)</h2>
+function htmlComb(){
+  return tabBar('Comb','التدرج المجمع — حفظ / استيراد') + `
+  <div class="section-card p-6 mb-6"><h2 class="text-2xl font-bold text-gray-800">التدرج المجمّع وحدود JMF — Combined Gradation</h2>
    <p class="text-gray-600">اختر حدود التدرج من البروفايل النشط. حدود JMF = قيمة التصميم ± التسامح (دليل وزارة النقل، جدول 21). ولا حدود JMF أخرى مطبوعة في الدليل.</p></div>
   <div class="section-card p-6 mb-6"><div class="a-grid" id="ds_top"></div></div>
   <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold mb-2">مكتبة الخامات والجداول المخصصة</h3>
    <p class="text-gray-600 mb-2">الخامات تُحفظ بمنخلياتها محليًا وتتزامن مع حساب المعمل. اسحب خامة للخلطة فتتملى منخلياتها ويكتب المستخدم نسبة الخلط فقط. الجداول المخصصة تظهر في قائمة نوع التدرج ويقارن بها المجمع مثل جداول المواصفة.</p>
    <div id="ds_lib"></div></div>
-  <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold mb-2">التصميمات المحفوظة</h3>
-   <p class="text-gray-600 mb-2">احفظ التصميم الحالي باسم (التدرج والخلطات وOBC معًا) واسترجعه أو احذفه لاحقًا. يُحفظ محليًا على هذا الجهاز ويُرفع مع المزامنة ضمن حالة التبويب.</p>
-   <div id="ds_saved"></div></div>
-  <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold mb-2">الركام ونسب الخلط</h3>
+  <div class="section-card p-6 mb-6" id="ds_stockcard"><h3 class="text-lg font-bold mb-2">الركام ونسب الخلط</h3>
    <div class="no-print flex gap-2 mb-2 flex-wrap"><button class="tb-btn" onclick="DESIGN.addStock()">+ ركام</button><button class="tb-btn" onclick="DESIGN.addSieve()">+ منخل إضافي</button><button class="tb-btn" onclick="DESIGN.pullC136()">سحب من تبويب التحليل المنخلي (C136)</button></div>
    <div id="ds_msg"></div><div style="overflow-x:auto"><table class="a-tbl" id="ds_tbl"></table></div>
    <div style="height:300px;margin-top:10px"><canvas id="ds_ch"></canvas></div></div>
+  <div class="report-sheet" id="ds_rpt"></div>`;
+}
+function htmlDes(){
+  return tabBar('Design','تصميم الخلطة (JMF) — حفظ / استيراد') + `
+  <div class="section-card p-6 mb-6"><h2 class="text-2xl font-bold text-gray-800">تصميم الخلطة (JMF) — نتائج مسحوبة من الاختبارات</h2><p class="text-gray-600">هذا التبويب بيسحب نتائجه من تبويبات الاستخلاص وGmm ومارشال والتدرج المجمع. المعمل يدخل هنا فقط الوزن النوعي للركام والبيتومين وVa المستهدف والـOBC المختار.</p></div>
+  <div class="section-card p-6 mb-6" id="ds_sum"></div>
+  <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold mb-2">التصميمات المحفوظة</h3>
+   <p class="text-gray-600 mb-2">احفظ التصميم الحالي باسم (التدرج والخلطات وOBC معًا) واسترجعه أو احذفه لاحقًا. يُحفظ محليًا على هذا الجهاز ويُرفع مع المزامنة ضمن حالة التبويب.</p>
+   <div id="ds_saved"></div></div>
   <div class="section-card p-6 mb-6" id="ds_trials_box"></div>
-  <div class="report-sheet" id="ds_rpt"></div>
   <div class="report-sheet" id="ds_rpt2" style="break-before:page"></div>
   <div class="report-sheet" id="ds_rpt3" style="break-before:page"></div>`;
 }
@@ -244,6 +249,30 @@ function sub(ti, kind, rows, heads, eqTxt, nm){
   ${rows.map((r,ri)=>`<tr><td>${ri+1}</td>${['a','b','c'].map(k=>`<td><input type="number" step="any" value="${esc(r[k])}" oninput="DESIGN.tr(${ti},'${kind}',${ri},'${k}',this.value)"></td>`).join('')}<td class="calc" id="trc_${kind}_${ti}_${ri}">-</td><td><button class="tb-btn warn" onclick="DESIGN.trDelS(${ti},'${kind}',${ri})">×</button></td></tr>`).join('')}
   </tbody></table><button class="tb-btn" onclick="DESIGN.trAddS(${ti},'${kind}')">+ ${kind==='gmm'?'إضافة عينة Gmm':'إضافة قالب'}</button></div>`;
 }
+function sum(){
+  const el = g('ds_sum'); if (!el) return;
+  const en = window.I18N && I18N.lang==='en';
+  let d2 = null, gm = null, gpb = null, ms = [];
+  try { d2 = window.D2172_DATA ? D2172_DATA() : null; } catch(e){}
+  try { gm = window.GMM_FINAL ? GMM_FINAL() : null; gpb = window.GMM_PB ? GMM_PB() : null; } catch(e){}
+  try { ms = (window.MARSHALL_PULL ? MARSHALL_PULL() : []).filter(x=>x.cond!=='soak'); } catch(e){}
+  const v = (x,n) => (x==null || !isFinite(x)) ? '-' : (+x).toFixed(n);
+  const oac = d2 ? num(d2.S.oac) : null, tol = d2 ? num(d2.S.oacTol) : null, pbm = d2 && d2.c ? d2.c.pb : null;
+  const tot = S.stock.reduce((a,t)=>a+(num(t.pct)||0),0);
+  const pts = trialPoints(), oc = oacCalc(pts);
+  const go = (t,l) => `<button class="tb-btn no-print" onclick="switchTab('${t}')">${l}</button>`;
+  const row = (src,lab,val,tab) => `<tr><td>${src}</td><td>${lab}</td><td class="calc" dir="ltr">${val}</td><td class="no-print">${go(tab,'فتح التبويب')}</td></tr>`;
+  el.innerHTML = `<h3 class="text-lg font-bold mb-2">الملخص المسحوب من التبويبات الأخرى</h3>
+   <div style="overflow-x:auto"><table class="a-tbl"><thead><tr><th>المصدر</th><th>القيمة</th><th>النتيجة</th><th class="no-print"></th></tr></thead><tbody>
+   ${row('الاستخلاص (D2172)','OAC التصميمي % (± التسامح)', oac!=null ? v(oac,2)+(tol!=null?' ± '+v(tol,2):'') : '-','D2172')}
+   ${row('الاستخلاص (D2172)','Pb المستخلص % (المحسوب)', v(pbm,2),'D2172')}
+   ${row('Gmm (D2041)','Gmm المحسوب'+(gpb!=null?' (عند Pb = '+gpb+'%)':''), v(gm,3),'Gmm')}
+   ${row('مارشال','عدد مجموعات Pb المسحوبة', ms.length ? ms.length+' ('+ms.map(x=>x.pb).join(' / ')+' %)' : '-','Marshall')}
+   ${row('التدرج المجمع','عدد الركام / مجموع نسب الخلط', S.stock.length ? S.stock.length+' / '+tot.toFixed(1)+' %' : '-','Comb')}
+   <tr><td>هذا التبويب</td><td>OBC / OAC المحسوب من منحنيات مارشال</td><td class="calc" dir="ltr">${v(oc.oac,2)}</td><td class="no-print"></td></tr>
+   </tbody></table></div>
+   <div class="a-note mt-2">القيم أعلاه تُقرأ من التبويبات مباشرة ولا تُدخل هنا. القيمة الناقصة تظهر بشرطة حتى تُدخل في تبويبها. عينات Marshall تُسحب تلقائيًا عند فتح التبويب لو كان فاضي، وزر السحب في الأسفل يحدّثها.</div>`;
+}
 function trialsRender(){
   const host = g('ds_trials_box'); if (!host) return;
   const D = (D41&&D41.eq&&D41.eq.bowlWater) || {src:'',text:''};
@@ -305,8 +334,8 @@ function specBox(at){
    <p class="a-note">القالب يحفظ كل الحدود المدخلة أدناه. الحدود خانات فاضية: اكتب حدود مواصفة مشروعك من مرجعك المعتمد، والحالة تتحدث فورًا. الغبار/البيتومين وفقدان الثبات المحتجز تُدخل قيمتها يدويًا.</p>
    <table class="a-tbl"><thead><tr><th>الخاصية</th><th>القيمة عند OBC</th><th>المتطلب (قابل للتعديل)</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-function all(){ trialsRender(); graphReport(); oacReport(); libRender(); savedRender(); top(); table(); messages(); draw(); report(); saveTab('Design'); }
-function mount(){ g('sectionDesign').innerHTML = html(); all(); }
+function all(){ sum(); trialsRender(); graphReport(); oacReport(); libRender(); savedRender(); top(); table(); messages(); draw(); report(); saveTab('Design'); }
+function mount(){ g('sectionComb').innerHTML = htmlComb(); g('sectionDesign').innerHTML = htmlDes(); all(); }
 /* ---- تصميمات محفوظة بالاسم (حفظ/تحميل/حذف) محليًا ---- */
 const SAVED_KEY = 'asph_designs';
 function savedAll(){ try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '{}') || {}; } catch(e){ return {}; } }
@@ -326,12 +355,12 @@ window.DESIGN = {
   presetDel(){ const n=g('ds_presetsel').value, P=presets(); if(!P[n]||!confirm('حذف القالب؟')) return; delete P[n]; localStorage.setItem('asph_specpresets',JSON.stringify(P)); trialsCalc(); },
   tset(k,v,re){ S[k]=v; if (re) trialsCalc(); else trialsCalc(); saveTab('Design'); },
   trAdd(){ S.trials.push(newTrial()); trialsRender(); saveTab('Design'); },
-  pullMarshall(){
+  pullMarshall(auto){
     const M = window.MARSHALL_PULL ? window.MARSHALL_PULL() : [];
     const std = M.filter(x=>x.cond!=='soak');
     const en = window.I18N && I18N.lang==='en';
-    if (!std.length) return alert(en?'No Marshall sets with a binder content (Pb) in the Marshall tab yet.':'لا توجد مجموعات بنسبة بيتومين مدخلة في تبويب مارشال بعد.');
-    if (S.trials.length && !confirm(en?('Add '+std.length+' specimen(s) pulled from the Marshall tab (Pb, corrected stability, flow, raw Gmb molds). Gmm raw readings are pulled only for the specimen matching the Pb recorded in the Gmm tab; other specimens stay empty and flagged for their own Gmm measurement). Keep current specimens?'):('إضافة '+std.length+' عينة مسحوبة من تبويب مارشال (Pb والثبات المصحح والانسياب وقوالب Gmb الخام). قراءات Gmm الخام تُسحب فقط للعينة المطابقة لنسبة Pb المسجلة في تبويب Gmm؛ باقي العينات تُترك Gmm فارغة ومعلَّمة لإدخال قياسها الخاص) إلى العينات الحالية؟'))) return;
+    if (!std.length) return auto ? 0 : alert(en?'No Marshall sets with a binder content (Pb) in the Marshall tab yet.':'لا توجد مجموعات بنسبة بيتومين مدخلة في تبويب مارشال بعد.');
+    if (S.trials.length && !auto && !confirm(en?('Add '+std.length+' specimen(s) pulled from the Marshall tab (Pb, corrected stability, flow, raw Gmb molds). Gmm raw readings are pulled only for the specimen matching the Pb recorded in the Gmm tab; other specimens stay empty and flagged for their own Gmm measurement). Keep current specimens?'):('إضافة '+std.length+' عينة مسحوبة من تبويب مارشال (Pb والثبات المصحح والانسياب وقوالب Gmb الخام). قراءات Gmm الخام تُسحب فقط للعينة المطابقة لنسبة Pb المسجلة في تبويب Gmm؛ باقي العينات تُترك Gmm فارغة ومعلَّمة لإدخال قياسها الخاص) إلى العينات الحالية؟'))) return;
     const gmmRows = window.GMM_PULL ? window.GMM_PULL() : [];
     const gmmPb = window.GMM_PB ? window.GMM_PB() : null;
     std.forEach(x=>{
@@ -373,10 +402,10 @@ window.DESIGN = {
   jmf(k,v){ S.jmf[k]=v; all2(); },
   _lib(){ return LIB; },
   man(k,f,v){ (S.manual[k]=S.manual[k]||{})[f]=v; all2(); },
-  pullC136(){
+  pullC136(auto){
     const mats = window.C136_PASSING ? window.C136_PASSING() : [];
-    if (!mats.length) { alert('لا توجد خامات بنسب مار محسوبة في تبويب التحليل المنخلي. أدخل كتل المحجوز هناك أولًا.'); return; }
-    if (S.stock.length && !confirm('سيُستبدل ركام الخلطة الحالي بخامات تبويب التحليل المنخلي (تُسحب نسب المار المحسوبة فقط، وتُترك نسب الخلط فارغة لإدخالها). متابعة؟')) return;
+    if (!mats.length) { if (!auto) alert('لا توجد خامات بنسب مار محسوبة في تبويب التحليل المنخلي. أدخل كتل المحجوز هناك أولًا.'); return; }
+    if (S.stock.length && !auto && !confirm('سيُستبدل ركام الخلطة الحالي بخامات تبويب التحليل المنخلي (تُسحب نسب المار المحسوبة فقط، وتُترك نسب الخلط فارغة لإدخالها). متابعة؟')) return;
     S.stock = mats.map(m => ({ name: m.name, pct: '', pass: Object.assign({}, m.pass) }));
     all();
   },
@@ -403,7 +432,7 @@ window.DESIGN = {
 };
 function all2(){ const a = document.activeElement, id = a && a.id; const pos = a && a.selectionStart; table(); messages(); draw(); report(); saveTab('Design'); }
 TAB_HOOKS.Design = {
-  onShow(){ if (!g('ds_tbl')) mount(); },
+  onShow(){ if (!g('ds_tbl')) mount(); if (!S.trials.length) window.DESIGN.pullMarshall(true); sum(); },
   onProfile(){ if (!current()) S.gradingKey = ''; if (g('ds_tbl')) all(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
   setState(s){ S = Object.assign(blank(), s); mount(); },
@@ -416,6 +445,16 @@ TAB_HOOKS.Design = {
       gmm:[0,1].map(()=>({a:'1500',b:'2000',c:String(Math.round((3500-1500/f[3])*10)/10)})), gmb:[0,1,2].map(()=>({a:'1200',b:String(Math.round((700+1200/f[4])*10)/10),c:'700'})) }));
     S.obc='5.2';
     mount(); }
+};
+const COMB_KEYS = ['project','sample','date','tester','gradingKey','tolCol','pb','stock','jmf','manual','extra','pbTol'];
+TAB_HOOKS.Comb = {
+  onShow(){ if (!g('ds_tbl')) mount(); if (!S.stock.length) window.DESIGN.pullC136(true); },
+  onProfile(){ },
+  getState(){ const o = {}; COMB_KEYS.forEach(k => o[k] = JSON.parse(JSON.stringify(S[k]))); return o; },
+  setState(x){ COMB_KEYS.forEach(k => { if (x && x[k] !== undefined) S[k] = x[k]; }); mount(); },
+  reset(){ const b = blank(); COMB_KEYS.forEach(k => S[k] = b[k]); mount(); },
+  isDone(){ return S.stock.some(s => Object.keys(s.pass||{}).length); },
+  demo(){ TAB_HOOKS.Design.demo(); }
 };
 window.DESIGN_LIB = {
   get(){ return JSON.parse(JSON.stringify({ mats:LIB.mats, tables:LIB.tables, seq:_libSeq })); },

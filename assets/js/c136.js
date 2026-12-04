@@ -5,7 +5,11 @@ let S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[] };
 let charts = {};
 const TYPES = { fine:'ركام ناعم', coarse:'ركام خشن', combined:'تدرج مخلوط / مجمّع' };
 
-function newRow(name, open){ return { name: name||'', open: open==null?'':open, ret:'', area:'' }; }
+/* الفتحة (مم) هي البيان الوحيد للمنخل؛ الاسم يتولد منها (37.5 mm أو 600 µm) ولا يُدخل يدويا */
+const cleanNum = v => String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '');
+const lbl = o => { const n = parseFloat(o); if (!(n > 0)) return ''; return n < 1 ? (+(n * 1000).toPrecision(6)) + ' µm' : (+n.toPrecision(6)) + ' mm'; };
+const fixNames = L => (L||[]).forEach(r => { if ((r.open == null || r.open === '') && r.name) { const f = (K.sieves.names||[]).find(x => String(x[0]).trim() === String(r.name).trim()); if (f) r.open = f[1]; } if (r.open != null && r.open !== '') r.name = lbl(r.open) || r.name; });
+function newRow(name, open){ return { name: lbl(open) || '', open: open==null?'':open, ret:'', area:'' }; }
 function newMat(n){ return { name: n||('خامة '+(S.materials.length+1)), type:'fine', nmas:'', entry:'individual', A:'', B:'', pan:'', wash:false,
   sieving:'mechanical', ovenC:'', balanceRead:'', adequacy:false, limitSrc:'none', rows:[], manual:{} }; }
 
@@ -82,8 +86,7 @@ function html(){
 function matHtml(m, mi){
   const rs = m.rows;
   const rowsHtml = rs.map((r,ri) => `<tr>
-    <td><input value="${esc(r.name)}" oninput="C136.row(${mi},${ri},'name',this.value)" placeholder="الاسم"></td>
-    <td><input type="number" step="any" value="${esc(r.open)}" oninput="C136.row(${mi},${ri},'open',this.value)" placeholder="mm"></td>
+    <td><input type="text" inputmode="decimal" dir="ltr" lang="en" value="${esc(r.open)}" oninput="this.value=C136.cn(this.value);C136.row(${mi},${ri},'open',this.value)" placeholder="mm"></td>
     <td><input type="number" step="any" value="${esc(r.ret)}" oninput="C136.row(${mi},${ri},'ret',this.value)"></td>
     <td><input type="number" step="any" value="${esc(r.area)}" oninput="C136.row(${mi},${ri},'area',this.value)" placeholder="م²"></td>
     <td class="calc" id="c136_ind_${mi}_${ri}">-</td><td class="calc" id="c136_pr_${mi}_${ri}">-</td><td class="calc" id="c136_cp_${mi}_${ri}">-</td>
@@ -110,7 +113,7 @@ function matHtml(m, mi){
     <button class="tb-btn" onclick="C136.addFM(${mi})">إضافة مناخل معامل النعومة (${K.fmSieves.src.split(' ')[0]})</button>
     <button class="tb-btn warn" onclick="C136.delMat(${mi})">حذف الخامة</button></div>
    <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl"><thead><tr>
-    <th>المنخل</th><th>الفتحة (مم)</th><th>${m.entry==='cumulative'?'المحجوز التراكمي (جم)':'المحجوز (جم)'}</th><th>المساحة الفعالة (م²)</th>
+    <th>الفتحة (مم)</th><th>${m.entry==='cumulative'?'المحجوز التراكمي (جم)':'المحجوز (جم)'}</th><th>المساحة الفعالة (م²)</th>
     <th>المحجوز (جم)</th><th>% محجوز</th><th>% محجوز تراكمي</th><th>% مار (حسابي)</th><th>% مار (للتقرير)</th><th>حد الحمل (جم)</th>
     ${m.type==='combined' ? limHead(m,mi) : ''}<th class="no-print"></th></tr></thead><tbody>${rowsHtml||'<tr><td colspan="12" class="a-note">لا مناخل بعد.</td></tr>'}</tbody></table></div>
    <div id="c136_msg_${mi}"></div>
@@ -145,7 +148,7 @@ function limCells(m,mi,ri){
 function render(skipSv){
   document.getElementById('c136_project').value = S.project; document.getElementById('c136_source').value = S.source;
   document.getElementById('c136_date').value = S.date; document.getElementById('c136_tester').value = S.tester;
-  const sv = document.getElementById('c136_sieves'); if (sv && !skipSv) sv.innerHTML = (S.sieves||[]).map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;border:1px solid #334155;border-radius:6px;padding:3px 5px"><input style="width:64px" value="${esc(q.name)}" placeholder="الاسم" oninput="C136.sv(${i},'name',this.value)"><input style="width:64px" type="number" step="any" value="${esc(q.open)}" placeholder="مم" oninput="C136.sv(${i},'open',this.value)"><button class="tb-btn warn" onclick="C136.delSieve(${i})">×</button></div>`).join('') || '<span class="a-note">لا مناخل بعد.</span>';
+  const sv = document.getElementById('c136_sieves'); if (sv && !skipSv) sv.innerHTML = (S.sieves||[]).map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;border:1px solid #334155;border-radius:6px;padding:3px 5px"><input style="width:72px" type="text" inputmode="decimal" dir="ltr" lang="en" value="${esc(q.open)}" placeholder="مم" oninput="this.value=C136.cn(this.value);C136.sv(${i},'open',this.value)"><button class="tb-btn warn" onclick="C136.delSieve(${i})">×</button></div>`).join('') || '<span class="a-note">لا مناخل بعد.</span>';
   const box = document.getElementById('c136_mats');
   Object.values(charts).forEach(c => c.destroy()); charts = {};
   box.innerHTML = S.materials.map(matHtml).join('') || '<div class="a-note">أضف خامة للبدء.</div>';
@@ -202,12 +205,12 @@ function rpt(mi, m, c, rs, nonConf){
   const lim = m.type==='combined' && m.limitSrc!=='none';
   let body = rs.map(({r,i}) => { const x = c.rows && c.rows[i]; if (!x) return '';
     const L = lim ? limFor(m, num(r.open)) : null;
-    return `<tr><td>${esc(r.name)}</td><td>${esc(r.open)}</td><td>${x.ind}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
+    return `<tr><td>${esc(lbl(r.open) || r.name)}</td><td>${x.ind}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
   el.innerHTML = `<h2>Sieve Analysis Report — ${esc(m.name)} (${RE.c136Types[m.type]})</h2>
    ${RE.trio(K.edition + ' — Sieve Analysis', 'C136 ' + K.lossLimitPct.src + ' (loss), ' + K.rounding.src9 + ' (percentages), ' + K.rounding.passingIntegerSrc + ' (rounding), 9.2/' + K.rounding.fmSrc + ' (FM)')}
    <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Source: ${esc(S.source)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div><div>Tested by: ${esc(S.tester)||'-'}</div>
     <div>Dry sample mass A: ${esc(m.A)||'-'} g</div><div>Sieving method: ${m.sieving==='hand'?'Hand':'Mechanical'}</div></div>
-   <table class="a-tbl"><thead><tr><th>Sieve</th><th>Opening (mm)</th><th>Retained (g)</th><th>% retained</th><th>% passing</th>${lim?'<th>Min</th><th>Max</th>':''}</tr></thead><tbody>${body}</tbody></table>
+   <table class="a-tbl"><thead><tr><th>Sieve size</th><th>Retained (g)</th><th>% retained</th><th>% passing</th>${lim?'<th>Min</th><th>Max</th>':''}</tr></thead><tbody>${body}</tbody></table>
    <p class="a-note">% passing rounded to the nearest whole number; passing 75µm below 10% reported to the nearest 0.1 (${K.rounding.passingIntegerSrc}). ${c.fm!=null?'Fineness modulus FM = '+c.fm.toFixed(2)+'. ':''}${c.loss!=null?'Mass difference '+c.loss.toFixed(2)+'%. ':''}</p>
    ${lim ? `<p class="a-note">Comparison limits: ${RE.c136LimSrc(m, p)}. ${nonConf?('Sieves outside limits: '+nonConf):''}</p>`:''}
    ${RE.sign('Tested by')}`;
@@ -216,20 +219,21 @@ function rpt(mi, m, c, rs, nonConf){
 function applySieves(){ S.materials.forEach(m=>{ S.sieves.forEach(q=>{ if(!m.rows.some(r=>(r.mk||'')===q.id)) m.rows.push(Object.assign(newRow(q.name,q.open),{mk:q.id})); });
   m.rows=m.rows.filter(r=>!r.mk||S.sieves.some(q=>q.id===r.mk)); m.rows.forEach(r=>{ const q=S.sieves.find(x=>x.id===r.mk); if(q){ r.name=q.name; r.open=q.open; } }); }); }
 window.C136 = {
-  addSieve(name,open){ S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:name||'',open:open==null?'':open}); applySieves(); render(); },
-  addSieveFM(){ K.fmSieves.mm.forEach(o=>{ if(!S.sieves.some(q=>num(q.open)===o)){ const n=K.sieves.names.find(x=>x[1]===o); S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:n?n[0]:'',open:o}); } });
+  addSieve(name,open){ S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(open),open:open==null?'':open}); applySieves(); render(); },
+  addSieveFM(){ K.fmSieves.mm.forEach(o=>{ if(!S.sieves.some(q=>num(q.open)===o)){ const n=K.sieves.names.find(x=>x[1]===o); S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(o),open:o}); } });
     S.sieves.sort((a,b)=>(num(b.open)||0)-(num(a.open)||0)); applySieves(); render(); },
   delSieve(i){ const q=S.sieves[i]; const has=S.materials.some(m=>m.rows.some(r=>r.mk===q.id&&r.ret!=='')); if(has&&!confirm('المنخل فيه بيانات في خامة أو أكثر. تحذفه؟')) return; S.sieves.splice(i,1); applySieves(); render(); },
-  sv(i,k,v){ S.sieves[i][k]=v; applySieves(); render(true); },
+  sv(i,k,v){ S.sieves[i][k]=v; if(k==='open') S.sieves[i].name=lbl(v); applySieves(); render(true); },
+  cn: cleanNum,
   top(k,v){ S[k]=v; saveTab('C136'); S.materials.forEach((m,mi)=>recalc(mi)); },
   addMat(){ S.materials.push(newMat()); applySieves(); render(); saveTab('C136'); },
   delMat(mi){ if(!confirm('حذف الخامة؟')) return; S.materials.splice(mi,1); render(); saveTab('C136'); },
   mat(mi,k,v,rerender){ S.materials[mi][k]=v; if (rerender) render(); else recalc(mi); },
   addRow(mi){ S.materials[mi].rows.push(newRow()); render(); },
   delRow(mi,ri){ S.materials[mi].rows.splice(ri,1); render(); },
-  row(mi,ri,k,v){ S.materials[mi].rows[ri][k]=v; recalc(mi); },
+  row(mi,ri,k,v){ const r=S.materials[mi].rows[ri]; r[k]=v; if(k==='open') r.name=lbl(v); recalc(mi); },
   man(mi,o,k,v){ const m=S.materials[mi]; (m.manual[o]=m.manual[o]||{})[k]=v; recalc(mi); },
-  addFM(mi){ const m=S.materials[mi]; K.fmSieves.mm.forEach(o => { if (!m.rows.some(r=>num(r.open)===o)) { const n = K.sieves.names.find(x=>x[1]===o); m.rows.push(newRow(n?n[0]:'', o)); } });
+  addFM(mi){ const m=S.materials[mi]; K.fmSieves.mm.forEach(o => { if (!m.rows.some(r=>num(r.open)===o)) { const n = K.sieves.names.find(x=>x[1]===o); m.rows.push(newRow('', o)); } });
     m.rows.sort((a,b)=>(num(b.open)||0)-(num(a.open)||0)); render(); }
 };
 /* نسب المار المحسوبة لكل خامة — يستخدمها تبويب التصميم في زر «سحب من تبويب التحليل المنخلي» */
@@ -245,12 +249,12 @@ TAB_HOOKS.C136 = {
   onShow(){ if (!document.getElementById('c136_mats')) { document.getElementById('sectionC136').innerHTML = html(); render(); } },
   onProfile(){ if (document.getElementById('c136_mats')) render(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
-  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[] }, s); if(!S.sieves) S.sieves=[]; document.getElementById('sectionC136').innerHTML = html(); render(); },
+  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[] }, s); if(!S.sieves) S.sieves=[]; fixNames(S.sieves); S.materials.forEach(m=>fixNames(m.rows)); document.getElementById('sectionC136').innerHTML = html(); render(); },
   reset(){ S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[] }; document.getElementById('sectionC136').innerHTML = html(); render(); },
   isDone(){ return S.materials.some(m => { const c = calcMat(m); return c.rows && Object.values(c.rows).some(Boolean); }); },
   /* مثال تجريبي: أرقام توضيحية فقط، وليست نتيجة اختبار فعلية */
   demo(){
-    const mk = (open,name,ret) => ({ name, open, ret:String(ret), area:'' });
+    const mk = (open,name,ret) => ({ name:lbl(open), open, ret:String(ret), area:'' });
     S = { project:'Demo example (not an actual result)', source:'Example', date:new Date().toISOString().slice(0,10), tester:'', materials:[ Object.assign(newMat('Example material'), { type:'fine', A:'500', pan:'', entry:'individual',
       rows:[mk(9.5,'3/8"',0),mk(4.75,'#4',20),mk(2.36,'#8',70),mk(1.18,'#16',100),mk(0.6,'#30',110),mk(0.3,'#50',100),mk(0.15,'#100',60),mk(0.075,'#200',30)] }) ] };
     S.materials[0].pan = '10'; 

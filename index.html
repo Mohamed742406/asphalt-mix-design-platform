@@ -6,6 +6,7 @@
 <title>منظومة القصبي للخلطات الإسفلتية وضبط الجودة — Elkasaby Asphalt Mix Design &amp; QC</title>
 <script src="fbconfig.js"></script>
 <script src="assets/tailwind-browser.js"></script>
+<script src="assets/js/latin.js"></script>
 <script src="assets/chart.umd.js"></script>
 <script src="assets/js/chart-defaults.js"></script>
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
@@ -35,7 +36,7 @@
 
   <div class="sb-group-label">الرئيسية</div>
   <button id="tabHome" class="sb-item" onclick="switchTab('Home')"><span class="sb-label">لوحة التحكم</span></button>
-
+  <div class="sb-divider"></div>
   <div class="sb-group-label">الركام</div>
   <button id="tabC136" class="sb-item" onclick="switchTab('C136')" title="التحليل المنخلي للركام C136"><span class="sb-label">التحليل المنخلي</span><span class="sb-std">C136</span><span class="sb-badge" id="badge_C136"></span></button>
   <button id="tabC127" class="sb-item" onclick="switchTab('C127')" title="الوزن النوعي والامتصاص للركام الخشن C127"><span class="sb-label">الوزن النوعي للخشن</span><span class="sb-std">C127</span><span class="sb-badge" id="badge_C127"></span></button>
@@ -44,24 +45,17 @@
   <button id="tabD4791" class="sb-item" onclick="switchTab('D4791')" title="الحبيبات المفلطحة والمستطيلة D4791-99"><span class="sb-label">مفلطحة ومستطيلة</span><span class="sb-std">D4791</span><span class="sb-badge" id="badge_D4791"></span></button>
   <button id="tabC88" class="sb-item" onclick="switchTab('C88')" title="صلابة الركام بكبريتات الصوديوم أو المغنسيوم C88-13"><span class="sb-label">الصلابة بكبريتات</span><span class="sb-std">C88</span><span class="sb-badge" id="badge_C88"></span></button>
   <button id="tabSE" class="sb-item" onclick="switchTab('SE')"><span class="sb-label">مكافئ الرمل</span><span class="sb-std">D2419</span><span class="sb-badge" id="badge_SE"></span></button>
-
+  <button id="tabComb" class="sb-item" onclick="switchTab('Comb')"><span class="sb-label">التدرج المجمع</span><span class="sb-std">JMF</span><span class="sb-badge" id="badge_Comb"></span></button>
   <div class="sb-divider"></div>
-  <div class="sb-group-label">تصميم الخلطة</div>
-  <button id="tabDesign" class="sb-item" onclick="switchTab('Design')"><span class="sb-label">تصميم الخلطة</span><span class="sb-std">JMF</span><span class="sb-badge" id="badge_Design"></span></button>
-  <button id="tabMarshall" class="sb-item" onclick="switchTab('Marshall')"><span class="sb-label">مارشال</span><span class="sb-std">D6927</span><span class="sb-badge" id="badge_Marshall"></span></button>
+  <div class="sb-group-label">اختبارات الأسفلت</div>
+  <button id="tabD2172" class="sb-item" onclick="switchTab('D2172')"><span class="sb-label">الاستخلاص</span><span class="sb-std">D2172</span><span class="sb-badge" id="badge_D2172"></span></button>
   <button id="tabGmm" class="sb-item" onclick="switchTab('Gmm')"><span class="sb-label">الوزن النوعي الأقصى</span><span class="sb-std">D2041</span><span class="sb-badge" id="badge_Gmm"></span></button>
+  <button id="tabMarshall" class="sb-item" onclick="switchTab('Marshall')"><span class="sb-label">مارشال</span><span class="sb-std">D6927</span><span class="sb-badge" id="badge_Marshall"></span></button>
+  <button id="tabDesign" class="sb-item" onclick="switchTab('Design')"><span class="sb-label">تصميم الخلطة</span><span class="sb-std">JMF</span><span class="sb-badge" id="badge_Design"></span></button>
   <button id="tabTSR" class="sb-item" onclick="switchTab('TSR')"><span class="sb-label">نسبة المقاومة الشدّية TSR</span><span class="sb-std">D4867</span><span class="sb-badge" id="badge_TSR"></span></button>
   <button id="tabIDT" class="sb-item" onclick="switchTab('IDT')"><span class="sb-label">الشد غير المباشر</span><span class="sb-std">D6931</span><span class="sb-badge" id="badge_IDT"></span></button>
   <button id="tabIGN" class="sb-item" onclick="switchTab('IGN')"><span class="sb-label">فرن الاشتعال</span><span class="sb-std">D6307</span><span class="sb-badge" id="badge_IGN"></span></button>
   <button id="tabCAN" class="sb-item" onclick="switchTab('CAN')"><span class="sb-label">كانتابرو</span><span class="sb-std">TP 108</span><span class="sb-badge" id="badge_CAN"></span></button>
-
-  <div class="sb-divider"></div>
-  <div class="sb-group-label">ضبط الجودة</div>
-  <button id="tabD2172" class="sb-item" onclick="switchTab('D2172')"><span class="sb-label">الاستخلاص</span><span class="sb-std">D2172</span><span class="sb-badge" id="badge_D2172"></span></button>
-  <button id="tabCore" class="sb-item" onclick="switchTab('Core')"><span class="sb-label">الكور والسمك</span><span class="sb-std">D3549·D2726</span><span class="sb-badge" id="badge_Core"></span></button>
-  <button id="tabQty" class="sb-item" onclick="switchTab('Qty')"><span class="sb-label">الكميات</span><span class="sb-std">Qty</span><span class="sb-badge" id="badge_Qty"></span></button>
-  <button id="tabSpray" class="sb-item" onclick="switchTab('Spray')"><span class="sb-label">الرش MC / RC</span><span class="sb-std">D2995</span><span class="sb-badge" id="badge_Spray"></span></button>
-
   <div class="sb-divider"></div>
   <div class="sb-group-label">اختبارات البيتومين</div>
   <button id="tabD5" class="sb-item" onclick="switchTab('D5')"><span class="sb-label">الاختراق</span><span class="sb-std">D5</span><span class="sb-badge" id="badge_D5"></span></button>
@@ -74,6 +68,11 @@
   <button id="tabD95" class="sb-item" onclick="switchTab('D95')"><span class="sb-label">الماء بالتقطير</span><span class="sb-std">D95</span><span class="sb-badge" id="badge_D95"></span></button>
   <button id="tabD4402" class="sb-item" onclick="switchTab('D4402')"><span class="sb-label">اللزوجة الدورانية</span><span class="sb-std">D4402</span><span class="sb-badge" id="badge_D4402"></span></button>
   <button id="tabRTFOT" class="sb-item" onclick="switchTab('RTFOT')"><span class="sb-label">RTFOT</span><span class="sb-std">D2872</span><span class="sb-badge" id="badge_RTFOT"></span></button>
+  <div class="sb-divider"></div>
+  <div class="sb-group-label">ضبط الجودة</div>
+  <button id="tabCore" class="sb-item" onclick="switchTab('Core')"><span class="sb-label">الكور والسمك</span><span class="sb-std">D3549·D2726</span><span class="sb-badge" id="badge_Core"></span></button>
+  <button id="tabQty" class="sb-item" onclick="switchTab('Qty')"><span class="sb-label">الكميات</span><span class="sb-std">Qty</span><span class="sb-badge" id="badge_Qty"></span></button>
+  <button id="tabSpray" class="sb-item" onclick="switchTab('Spray')"><span class="sb-label">الرش MC / RC</span><span class="sb-std">D2995</span><span class="sb-badge" id="badge_Spray"></span></button>
   <div class="sb-footer">ASTM &nbsp;·&nbsp; AASHTO</div>
 </nav>
 
@@ -104,6 +103,7 @@
   </div>
 
   <div id="sectionC136" class="tab-section hidden"></div>
+  <div id="sectionComb" class="tab-section hidden"></div>
   <div id="sectionDesign" class="tab-section hidden"></div>
   <div id="sectionMarshall" class="tab-section hidden"></div>
   <div id="sectionGmm" class="tab-section hidden"></div>
@@ -164,6 +164,8 @@
 <script src="assets/js/legacyx.js"></script>
 <script src="assets/js/xlsx.js"></script>
 <script src="assets/js/sync.js"></script>
+<script src="assets/qrcode.js"></script>
+<script src="assets/js/qrverify.js"></script>
 <script src="assets/js/themes.js"></script>
 <script src="assets/js/i18n-dict2.js"></script>
 <script src="assets/js/i18n.js"></script>

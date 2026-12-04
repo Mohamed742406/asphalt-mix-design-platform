@@ -247,3 +247,13 @@ body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t.vcf th
 .report-sheet .gr-tb{font-size:.62rem;margin-bottom:3px}.report-sheet .gr-tb th,.report-sheet .gr-tb td{padding:1px 3px;text-align:center}
 .report-sheet .gr-rec{margin-top:8px;font-size:.8rem}.report-sheet .gr-rec table{width:60%}
 .report-sheet .gr-oac{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:8px 0}.report-sheet .gr-oact{width:auto;min-width:120px}
+
+/* QR التحقق في خانة التوقيع (qrverify.js): خانة رابعة بنفس الارتفاع تقريبا فلا يتغير عدد الصفحات */
+.rf-sig.has-qr,.rpt-sig.has-qr{grid-template-columns:repeat(3,1fr) 24mm;align-items:end}
+.qr-cell{text-align:center;font-size:5.5pt;line-height:1.15;color:#000;break-inside:avoid}
+.qr-cell .qr-img{width:19mm;height:19mm;margin:0 auto}.qr-cell .qr-img svg{width:100%;height:100%;display:block}
+.qr-cell .qr-t{margin-top:.5mm}.qr-cell .qr-id{font-weight:700;font-size:6pt}.qr-cell .qr-fp{font-family:monospace}
+.qr-cell.qr-solo{margin:10px 0 0 auto;width:24mm}
+
+/* معاينة التقرير لا تظهر داخل التبويبات: التقرير يظهر عند الطباعة فقط (body.print-report يضاف وقت الطباعة) */
+body:not(.print-report) .report-sheet{display:none !important}

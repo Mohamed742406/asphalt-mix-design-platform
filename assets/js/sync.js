@@ -114,6 +114,6 @@ const ELKSYNC = (function () {
     if (b('syncPush')) b('syncPush').onclick = () => { msg('جارٍ الرفع...'); pushAll(labOf()).then(n => msg('تم الرفع: ' + n + ' سجلا (بروفايلات + تبويبات).'), fail); };
     if (b('syncPull')) b('syncPull').onclick = () => { if (!confirm('سيُستبدل ما على هذا الجهاز بالنسخة السحابية لهذا الحساب. متابعة؟')) return; msg('جارٍ التنزيل...'); pullAll().then(o => { msg('تم التنزيل: ' + o.profiles + ' بروفايلا، ' + o.tests + ' تبويبا.'); }, fail); };
   }
-  return { renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
+  return { getToken, renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
 })();
 document.addEventListener('DOMContentLoaded', () => ELKSYNC.renderPanel());

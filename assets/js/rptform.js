@@ -242,12 +242,13 @@ RPTFORM_BODY.D2172 = function(sh){
    ${IR('L', 'Weight of total mineral aggregate, W3 + W4 (g)', f(dry, 1))}
    ${IR('M', 'Weight of bituminous material, W1 − W2 − (W3 + W4) (g)', f(net != null && dry != null ? net - dry : null, 1))}
    ${IR('N', 'Aggregate %, (W3 + W4) / (W1 − W2) × 100', f(net ? dry / net * 100 : null, dp))}
-   ${IR('O', '<b>Bitumen Content, Pb %</b>', `<b>${f(c.pb, dp)}</b>`)}</table>`;
+   ${IR('O', '<b>Bitumen Content, Pb %</b>', `<b>${f(c.pb, dp)}</b>`)}
+   ${IR('P', 'Optimum Bitumen Content, OAC % (design)', S.oac === '' || S.oac == null ? '' : `${E2(S.oac)} % ${S.oacTol === '' || S.oacTol == null ? '' : '± ' + E2(S.oacTol) + ' % &nbsp; Min ' + f(c.oacLo, 2) + ' % &nbsp; Max ' + f(c.oacHi, 2) + ' %'}`)}</table>`;
   const rows = S.gradRows.map((r, i) => ({ r, x: c.rows && c.rows[i] })).filter(a => String(a.r.name).trim() !== '');
   const hasX = rows.some(a => a.x);
   const tot = rows.reduce((a, b) => a + (b.x ? b.x.ret : 0), 0);
   const sieve = rows.length && hasX ? `<div class="ex-h">Sieve Analysis</div><table class="a-tbl ex-s"><tr><th>Sieve Size</th><th>Weight Retained (g)</th><th>Cumulative Weight Retained (g)</th><th>Cumulative Weight Passing (g)</th><th>Percent Passing</th><th>JMF Low</th><th>JMF High</th><th>Specs Low</th><th>Specs High</th></tr>
-   ${rows.map(a => `<tr><td><b>${E2(a.r.name)}</b></td><td>${a.x ? f(a.x.ret, 1) : ''}</td><td>${a.x ? f(a.x.cum, 1) : ''}</td><td>${a.x ? f(dry - a.x.cum, 1) : ''}</td><td>${a.x ? f(a.x.pass, 1) : ''}</td>${(() => { const j = window.DESIGN_JMF ? DESIGN_JMF(a.r.name) : null; return `<td>${j ? f(j.lo, 1) : ''}</td><td>${j ? f(j.hi, 1) : ''}</td>`; })()}<td>${E2(a.r.lo)}</td><td>${E2(a.r.hi)}</td></tr>`).join('')}
+   ${rows.map(a => `<tr><td><b>${E2(a.r.name)}</b></td><td>${a.x ? f(a.x.ret, 1) : ''}</td><td>${a.x ? f(a.x.cum, 1) : ''}</td><td>${a.x ? f(dry - a.x.cum, 1) : ''}</td><td>${a.x ? f(a.x.pass, 1) : ''}</td>${(() => { const j = window.DESIGN_JMF ? DESIGN_JMF(a.r.open!==''&&a.r.open!=null?a.r.open:a.r.name) : null; return `<td>${j ? f(j.lo, 1) : ''}</td><td>${j ? f(j.hi, 1) : ''}</td>`; })()}<td>${E2(a.r.lo)}</td><td>${E2(a.r.hi)}</td></tr>`).join('')}
    <tr><td>Pan</td><td>${E2(S.pan)}</td><td colspan="7"></td></tr><tr><td>TOTAL</td><td>${f(tot + (num(S.pan) || 0), 1)}</td><td colspan="7"></td></tr></table>` : '';
   // gradation chart (SVG, framed): log axis of sieve opening (mm) or FHWA 0.45 power axis (opening mm ^ 0.45, from origin); position axis when openings are unknown
   let chart = '';
@@ -266,7 +267,7 @@ RPTFORM_BODY.D2172 = function(sh){
     const mx = p45 && useOpen ? Math.ceil(mx0 * 2) / 2 : LS ? Math.ceil(Math.max(...xs.filter((v, i) => rowsC[i].x)) - 1e-9) : mx0, mn = LS ? Math.floor(Math.min(...xs.filter((v, i) => rowsC[i].x)) + 1e-9) : mn0;
     const X = v => L + (v - mn) / ((mx - mn) || 1) * (W - L - R); // v16: ascending (small opening on the left) like the user's second reference image
     const Y = p => T + (100 - p) / 100 * (H - T - B);
-    const jm = a => window.DESIGN_JMF ? DESIGN_JMF(a.r.name) : null;
+    const jm = a => window.DESIGN_JMF ? DESIGN_JMF(a.r.open!==''&&a.r.open!=null?a.r.open:a.r.name) : null;
     const pts = fn => rowsC.map((a, i) => { const v = fn(a); return v == null ? null : [X(xs[i]), Y(v)]; });
     const line = (p, col, w, dash) => { const q = p.filter(Boolean); return q.length > 1 ? `<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${q.map(z => z.map(n => n.toFixed(1)).join(',')).join(' ')}"/>` : ''; };
     let grid = '';

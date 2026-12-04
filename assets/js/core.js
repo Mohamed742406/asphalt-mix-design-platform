@@ -1,5 +1,5 @@
 /* الهيكل المشترك: التبديل بين التبويبات، البروفايلات، الحفظ المحلي، تصدير/استيراد/إعادة تعيين/مثال، الطباعة */
-const ASPH_TABS = ['Home','C136','C127','C128','C131','D4791','C88','Design','Marshall','Gmm','D2172','Core','Qty','Spray','D5','D36','D113','D92','D70','D2170','RTFOT','TSR','IDT','SE','D2042','D95','D4402','IGN','CAN'];
+const ASPH_TABS = ['Home','C136','C127','C128','C131','D4791','C88','SE','Comb','D2172','Gmm','Marshall','Design','TSR','IDT','IGN','CAN','D5','D36','D113','D92','D70','D2170','D2042','D95','D4402','RTFOT','Core','Qty','Spray'];
 let currentTab = 'Home';
 let currentProfileId = 'taif';
 const TAB_HOOKS = {}; // tab -> {onShow, getState, setState, reset, demo, name}
@@ -131,7 +131,7 @@ function saveTab(tab){
   applyTabLock(tab);
 }
 function loadTab(tab){
-  const h = TAB_HOOKS[tab]; if (!h) return;
+  const h = TAB_HOOKS[tab]; if (!h || tab === 'Comb') return; /* Comb shares the Design state */
   try { const s = localStorage.getItem('asph_tab_' + tab); if (s) h.setState(JSON.parse(s)); else h.reset(); } catch(e){ h.reset(); }
 }
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

@@ -6,9 +6,12 @@ const DEF_SIEVES = ['1"','3/4"','1/2"','3/8"','#4','#8','#16','#30','#50','#100'
 const AXIS_SRC = 'FHWA Superpave Asphalt Mixture Design Workshop Workbook, v8.0 (Jan 2002), Step 2, p.31 (PDF p.39) and Figure p.35 (PDF p.43)';
 const FHWA_OPEN = { '1"':25, '1/2"':12.5, '#4':4.75, '#16':1.18, '#50':0.3, '#100':0.15, '#200':0.075, '3/4"':19, '3/8"':9.5, '#8':2.36, '#30':0.6 }; // workbook p.32 (PDF p.40), English to standard sieve match
 window.D2172_OPEN = r => { const o = parseFloat(r.open); if (o > 0) return o; const k = String(r.name||'').toLowerCase().replace(/\s+/g,'').replace(/no\./g,'#').replace(/inch/g,'"'); return FHWA_OPEN[k] || null; };
-const blankRows = () => DEF_SIEVES.map(n => ({name:n, open:'', ret:'', lo:'', hi:'', tol:''}));
+const cleanNum = v => String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '');
+const lbl = o => { const n = parseFloat(o); if (!(n > 0)) return ''; return n < 1 ? (+(n * 1000).toPrecision(6)) + ' µm' : (+n.toPrecision(6)) + ' mm'; };
+const fixRows = L => (L||[]).forEach(r => { if ((r.open == null || r.open === '') && r.name) { const o = window.D2172_OPEN({name:r.name,open:''}); if (o) r.open = String(o); } if (r.open != null && r.open !== '') r.name = lbl(r.open) || r.name; });
+const blankRows = () => DEF_SIEVES.map(n => { const o = FHWA_OPEN[n]; return {name:lbl(o), open:String(o), ret:'', lo:'', hi:'', tol:''}; });
 const blank = () => ({ project:'', client:'', loc:'', material:'', sample:'', dateTested:'', date:'', ref:'', tester:'', reportNo:'', specNo:'', nmas:'',
-  W1:'', W2:'', W3:'', fC:'', fD:'', W4:'', mm:'direct', G:'', aV1:'', aV2:'', vV2:'', vM1:'', vM2:'', vG1:'', vG2:'', vG3:'', prodControl:false,
+  W1:'', W2:'', W3:'', fC:'', fD:'', W4:'', mm:'direct', G:'', aV1:'', aV2:'', vV2:'', vM1:'', vM2:'', vG1:'', vG2:'', vG3:'', prodControl:false, oac:'', oacTol:'',
   solvent:'', method:'A', filterType:'', dp:'2', gradRows:blankRows(), pan:'', preset:'', axis:'log',
   c_method:'ASTM D2172 / D2172M', c_prep:'ASTM D3665 / D3665M', c_wash:'', c_dry:'', c_bal:'', c_tech:'', notes:'',
   sig:{ t:['','',''], r:['','',''], a:['','',''] } });
@@ -37,6 +40,7 @@ function calc(){
   o.fg = fg; o.W4 = W4; o.net = net; o.agg = W3; o.dryAgg = W3 + W4;
   o.pb = (net - o.dryAgg) / net * 100;
   if (o.pb < 0) o.warn.push('نسبة البيتومين سالبة: راجع الكتل المدخلة.');
+  { const oa = num(S.oac), ot = num(S.oacTol); if (oa != null && ot != null && o.pb >= 0) { o.oacLo = oa - ot; o.oacHi = oa + ot; if (o.pb < o.oacLo - 1e-9 || o.pb > o.oacHi + 1e-9) o.warn.push(`نسبة البيتومين ${o.pb.toFixed(2)}% خارج حدود التصميم ${o.oacLo.toFixed(2)} إلى ${o.oacHi.toFixed(2)}% (قيمة يدخلها المستخدم).`); } }
   if (S.nmas!=='' && K.minSampleKg.nmasMm[S.nmas]!=null && W1 < K.minSampleKg.nmasMm[S.nmas]*1000) o.warn.push(`العينة أقل من ${K.minSampleKg.nmasMm[S.nmas]} كجم للحجم الاسمي ${S.nmas} مم (${K.minSampleKg.src}).`);
   // التدرج بعد الاستخلاص
   const rs = S.gradRows.map((r,i)=>({r,i})); let cum = 0; o.rows = {}; let sum = 0;
@@ -88,6 +92,7 @@ function html(){
    ${trow('M . وزن البيتومين &nbsp;(W1−W2−F)','gm',RO('d21_G'))}
    ${trow('N . نسبة الركام &nbsp;(F/(W1−W2) x 100)','%',RO('d21_H'))}
    ${trow('O . نسبة البيتومين Pb &nbsp;<span class="a-src">'+K.eq4.src+'</span>','%',RO('d21_I'))}
+   ${trow('P . نسبة الأسفلت المثلى OAC (من تصميم المصنع) &nbsp;<span class="a-nosrc">مدخل مستخدم</span>','%',`<input type="number" step="any" style="width:45%" placeholder="OAC" value="${esc(S.oac)}" oninput="D2172.set('oac',this.value)"> ± <input type="number" step="any" style="width:35%" placeholder="±" value="${esc(S.oacTol)}" oninput="D2172.set('oacTol',this.value)">`)}
   </table>
   <div id="d21_msg"></div>
   <h2>اختبار التدرج</h2>
@@ -95,7 +100,7 @@ function html(){
    <select style="min-width:240px" onchange="D2172.preset(this.value)">${presetOpts()}</select><span class="a-note">${getProfile().gradings?getProfile().gradings.src:''}</span></div>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">محور المناخل في رسم التدرج</label>
    <select onchange="D2172.set('axis',this.value)"><option value="log"${S.axis!=='p45'?' selected':''}>لوغاريتمي (فتحة المنخل بالمم)</option><option value="p45"${S.axis==='p45'?' selected':''}>FHWA 0.45 power (الفتحة بالمم أس 0.45)</option></select><span class="a-note">${AXIS_SRC}</span></div>
-  <div class="table-wrap"><table class="grad-table"><thead><tr><th>رقم المنخل</th><th>فتحة المنخل<br>(مم)</th><th>الوزن<br>المحتجز</th><th>المحتجز<br>التراكمي</th><th>النسبة<br>المحتجزة</th><th>النسبة<br>المارة</th><th>حد أدنى</th><th>حد أقصى</th><th>سماحية<br>JMF</th><th>مطابق<br>(x=لا)</th><th class="no-print">إجراء</th></tr></thead><tbody id="d21_gb"></tbody></table></div>
+  <div class="table-wrap"><table class="grad-table"><thead><tr><th>فتحة المنخل<br>(مم)</th><th>الوزن<br>المحتجز</th><th>المحتجز<br>التراكمي</th><th>النسبة<br>المحتجزة</th><th>النسبة<br>المارة</th><th>حد أدنى</th><th>حد أقصى</th><th>سماحية<br>JMF</th><th>مطابق<br>(x=لا)</th><th class="no-print">إجراء</th></tr></thead><tbody id="d21_gb"></tbody></table></div>
   <div class="btn-row no-print"><button class="btn btn-add" onclick="D2172.addRow()">+ إضافة منخل</button>
    <label style="margin-inline-start:12px;font-size:12px">المتبقي في الصينية (جم)</label><input type="number" step="any" style="width:90px" value="${esc(S.pan)}" oninput="D2172.set('pan',this.value)"></div>
   <div class="a-demo">المقام = W3 + W4 (الركام الجاف بدون البيتومين، W4 بما فيه زيادة الفلتر) حسب ${K.gradDenominator.src}.</div>
@@ -118,8 +123,7 @@ function html(){
 }
 const ci = (id,v) => { const e = g(id); if (e) e.value = v; };
 function gradBody(){
-  g('d21_gb').innerHTML = S.gradRows.map((r,i)=>`<tr><td><input style="width:70px" value="${esc(r.name)}" oninput="D2172.row(${i},'name',this.value)"></td>
-   <td><input type="number" step="any" style="width:70px" value="${esc(r.open)}" placeholder="${D2172_OPEN({name:r.name,open:''})||''}" oninput="D2172.row(${i},'open',this.value)"></td>
+  g('d21_gb').innerHTML = S.gradRows.map((r,i)=>`<tr><td><input type="text" inputmode="decimal" dir="ltr" lang="en" style="width:80px" value="${esc(r.open)}" oninput="D2172.row(${i},'open',this.value)"></td>
    <td><input type="number" step="any" value="${esc(r.ret)}" oninput="D2172.row(${i},'ret',this.value)"></td><td id="d21_c_${i}">-</td><td id="d21_r_${i}">-</td><td id="d21_p_${i}">-</td>
    <td><input type="number" step="any" value="${esc(r.lo)}" oninput="D2172.row(${i},'lo',this.value)"></td><td><input type="number" step="any" value="${esc(r.hi)}" oninput="D2172.row(${i},'hi',this.value)"></td>
    <td><input type="number" step="any" value="${esc(r.tol)}" oninput="D2172.row(${i},'tol',this.value)"></td><td id="d21_m_${i}"></td><td class="no-print"><button class="btn btn-remove" onclick="D2172.del(${i})">X</button></td></tr>`).join('');
@@ -165,17 +169,17 @@ window.D2172 = {
   sig(n,j,v){ S.sig[n][j]=v; saveTab('D2172'); },
   addRow(){ S.gradRows.push({name:'',open:'',ret:'',lo:'',hi:'',tol:''}); gradBody(); show(); },
   del(i){ const r=S.gradRows[i]; if ((r.ret!==''||r.lo!==''||r.hi!=='') && !confirm('الصف فيه بيانات. متأكد من حذفه؟')) return; S.gradRows.splice(i,1); gradBody(); show(); },
-  row(i,k,v){ S.gradRows[i][k]=v; show(); },
+  row(i,k,v){ if(k==='open'){ v=cleanNum(v); S.gradRows[i].name=lbl(v); } S.gradRows[i][k]=v; show(); },
   preset(v){ S.preset=v; if(!v) return;
     const gi=(getProfile().gradings||{items:{}}).items[v.slice(2)]; if(!gi) return;
-    S.gradRows = gi.rows.map(x=>({name:String(x.sieve), open:String(x.sieve), ret:'', lo:x.spec&&x.spec[0]!=null?String(x.spec[0]):'', hi:x.spec&&x.spec[1]!=null?String(x.spec[1]):'', tol:''}));
+    S.gradRows = gi.rows.map(x=>({name:lbl(x.sieve), open:String(x.sieve), ret:'', lo:x.spec&&x.spec[0]!=null?String(x.spec[0]):'', hi:x.spec&&x.spec[1]!=null?String(x.spec[1]):'', tol:''}));
     mount(); }
 };
 TAB_HOOKS.D2172 = {
   onShow(){ if(!g('d21_res')) mount(); },
   onProfile(){ if(g('d21_res')) show(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
-  setState(s){ S = Object.assign(blank(), s); mount(); },
+  setState(s){ S = Object.assign(blank(), s); fixRows(S.gradRows); mount(); },
   reset(){ S = blank(); mount(); },
   isDone(){ return calc().pb != null; },
   demo(){ /* أرقام توضيحية فقط */
