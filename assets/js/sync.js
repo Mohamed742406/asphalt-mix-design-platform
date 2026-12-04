@@ -62,6 +62,7 @@ const ELKSYNC = (function () {
       const prof = getProfile();
       jobs.push(putDoc('tests', (au.uid || 'x') + '_' + tab, { json: { stringValue: JSON.stringify(st) }, tab: { stringValue: tab }, profile: { stringValue: currentProfileId }, profileName: { stringValue: prof.nameAr || '' }, method: { stringValue: TAB_METHOD[tab] || tab }, ref: { stringValue: prof.refAr || '' }, lab: { stringValue: lab || '' }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } }));
     });
+    if (window.PROJ_LIB) { jobs.push(putDoc('tests', (au.uid || 'x') + '_ProjLib', { json: { stringValue: JSON.stringify(window.PROJ_LIB.get()) }, tab: { stringValue: 'ProjLib' }, profile: { stringValue: currentProfileId }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } })); }
     if (window.DESIGN_LIB) { const prof = getProfile();
       jobs.push(putDoc('tests', (au.uid || 'x') + '_DesignLib', { json: { stringValue: JSON.stringify(window.DESIGN_LIB.get()) }, tab: { stringValue: 'DesignLib' }, profile: { stringValue: currentProfileId }, profileName: { stringValue: prof.nameAr || '' }, method: { stringValue: 'Materials' }, ref: { stringValue: prof.refAr || '' }, lab: { stringValue: lab || '' }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } }));
     }
@@ -81,6 +82,7 @@ const ELKSYNC = (function () {
       docs.forEach(d => {
         const name = (d.name || '').split('/').pop(), tab = sField(d, 'tab');
         if (!name.startsWith((au.uid || '∅') + '_')) return;
+        if (tab === 'ProjLib') { if (window.PROJ_LIB) { try { window.PROJ_LIB.set(JSON.parse(sVal(d))); out.tests++; } catch (e) {} } return; }
         if (tab === 'DesignLib') { if (window.DESIGN_LIB) { try { window.DESIGN_LIB.set(JSON.parse(sVal(d))); out.tests++; } catch (e) {} } return; }
         if (!TAB_HOOKS[tab]) return;
         try { TAB_HOOKS[tab].setState(JSON.parse(sVal(d))); saveTab(tab); out.tests++; } catch (e) {}
@@ -114,6 +116,11 @@ const ELKSYNC = (function () {
     if (b('syncPush')) b('syncPush').onclick = () => { msg('جارٍ الرفع...'); pushAll(labOf()).then(n => msg('تم الرفع: ' + n + ' سجلا (بروفايلات + تبويبات).'), fail); };
     if (b('syncPull')) b('syncPull').onclick = () => { if (!confirm('سيُستبدل ما على هذا الجهاز بالنسخة السحابية لهذا الحساب. متابعة؟')) return; msg('جارٍ التنزيل...'); pullAll().then(o => { msg('تم التنزيل: ' + o.profiles + ' بروفايلا، ' + o.tests + ' تبويبا.'); }, fail); };
   }
-  return { getToken, renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
+  function labDocId() { const au = store('asph_fb_auth') || {}; return au.rt ? (au.uid || 'x') + '_LabSet' : ''; }
+  function pushLab(obj) { const id = labDocId(); if (!id || !CFG.configured) return Promise.resolve(false); const au = store('asph_fb_auth') || {};
+    return putDoc('tests', id, { json: { stringValue: JSON.stringify(obj) }, tab: { stringValue: 'LabSet' }, updatedAt: { stringValue: new Date().toISOString() }, by: { stringValue: au.e || '' } }).then(() => true); }
+  function pullLab() { const id = labDocId(); if (!id || !CFG.configured) return Promise.resolve(null);
+    return getToken().then(t => fetch(docUrl('tests', id), { headers: { Authorization: 'Bearer ' + t } })).then(r => r.ok ? r.json() : null).then(d => { try { return d ? JSON.parse(sVal(d)) : null; } catch (e) { return null; } }); }
+  return { pushLab, pullLab, loggedIn: () => !!(store('asph_fb_auth') || {}).rt, getToken, renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
 })();
 document.addEventListener('DOMContentLoaded', () => ELKSYNC.renderPanel());

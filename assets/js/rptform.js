@@ -18,6 +18,19 @@ const AR = { docNo:'رقم الوثيقة', issueDate:'تاريخ الإصدار
  tech:'معدّ التقرير (الاسم / الوظيفة)', qual:'المراجع (الاسم / الوظيفة)', dir:'المعتمد (الاسم / الوظيفة)' };
 function load(){ try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch(e){ return {}; } }
 function save(o){ try { localStorage.setItem(LS, JSON.stringify(o)); } catch(e){} }
+
+const LSP = 'asph_projects';
+function loadP(){ let o; try { o = JSON.parse(localStorage.getItem(LSP)); } catch(e){} o = o && typeof o === 'object' ? o : {}; o.list = Array.isArray(o.list) ? o.list : []; o.base = o.base || {}; o.tabSel = o.tabSel || {}; return o; }
+function saveP(o){ try { localStorage.setItem(LSP, JSON.stringify(o)); } catch(e){} }
+function curTab(){ const s = document.querySelector('.tab-section:not(.hidden)'); return s ? s.id.replace('section','') : ''; }
+function eff(tab){
+  const F = load(), P = loadP(); const pr = P.list.find(p => p.id === P.tabSel[tab]);
+  const cfg = pr || P.base || {};
+  const vals = Object.assign({}, F); if (pr) Object.keys(pr.vals || {}).forEach(k => { if (pr.vals[k] !== '' && pr.vals[k] != null) vals[k] = pr.vals[k]; });
+  return { vals, hidden: new Set(cfg.hidden || []), ren: cfg.ren || {}, custom: (cfg.custom || []).filter(c => c && (c.k || c.v)) };
+}
+let CUR = null;
+const DERIVED = ['Project*','Sampling Date*','Testing Date','Tested By','Sample ID','Description'];
 const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CONSUMED = ['Project','Sample','Date','Date sampled','Date tested','Tested by','Material','Source'];
 
@@ -33,7 +46,7 @@ function parseTrios(sheet){
 function row(l1, v1, l2, v2){ return `<tr><td class="rf-l">${l1}</td><td class="rf-v">${v1 || ''}</td><td class="rf-l">${l2}</td><td class="rf-v">${v2 || ''}</td></tr>`; }
 const dash = v => (v && v !== '-') ? E(v) : '';
 function build(sheet, tab){
-  const F = load(); const P = parseTrios(sheet); const m = P.map;
+  CUR = eff(tab); const F = CUR.vals; const P = parseTrios(sheet); const m = P.map;
   const h2 = sheet.querySelector('h2'); const h2t = h2 ? h2.textContent.trim() : '';
   let edition = '', name = h2t;
   if (P.head && P.head.method) { const parts = P.head.method.split(' — '); edition = parts[0]; name = parts.slice(1).join(' — ') || parts[0]; if (parts.length === 1) edition = ''; }
@@ -56,15 +69,19 @@ function build(sheet, tab){
    ${row('Permit No.*', f('permit'), 'Reported Date', f('repDate'))}
    ${row('Testing Venue', f('venue'), 'Description', dash(m['Material']))}
    </table>`;
+  const lab = l => CUR.ren[l] || l;
+  let info2 = info.replace(/<td class="rf-l">([^<]*)<\/td><td class="rf-v">([\s\S]*?)<\/td>/g, (m, l, v) => CUR.hidden.has(l) ? '<td class="rf-l"></td><td class="rf-v"></td>' : `<td class="rf-l">${E(lab(l))}</td><td class="rf-v">${v}</td>`);
+  if (CUR.custom.length) { const cc = CUR.custom; let rows = ''; for (let i = 0; i < cc.length; i += 2) { const a = cc[i], b = cc[i+1]; rows += `<tr><td class="rf-l">${E(a.k)}</td><td class="rf-v">${E(a.v)}</td><td class="rf-l">${b ? E(b.k) : ''}</td><td class="rf-v">${b ? E(b.v) : ''}</td></tr>`; } info2 += `<table class="rf-info rf-custom">${rows}</table>`; }
   const meth = head ? `<div class="rf-method"><b>Profile:</b> ${E(head.profile)} &nbsp;|&nbsp; <b>Method:</b> ${E(head.method)} &nbsp;|&nbsp; <b>Reference:</b> ${head.ref}</div>` : '';
-  const sig = (role, title, nm) => `<div><div class="rf-sg-role">${role}</div><div class="rf-sg-name">${E(nm) || '&nbsp;'}</div><div class="rf-sg-title">${title}</div></div>`;
-  sheet.classList.add('rf-sheet');
+  const sig = (role, title, nm) => `<div><div class="rf-sg-role">${E(lab(role))}</div><div class="rf-sg-name">${CUR.hidden.has(role) ? '&nbsp;' : (E(nm) || '&nbsp;')}</div><div class="rf-sg-title">${title}</div></div>`;
+  sheet.classList.add('rf-sheet'); window.__lsPre = null;
   sheet.innerHTML = `
    <div class="rf-title"><div class="rf-t1">TEST REPORT</div><div class="rf-t2">${E(name)}</div>${edition ? `<div class="rf-t3">(${E(edition)})</div>` : ''}</div>
-   ${info}${meth}
+   ${info2}${meth}
    <div class="rf-body">${body}</div>
    <div class="rf-remarks"><b>Remarks:</b><ul><li>The results in this report relate only to the tested and received samples.</li><li>This report shall not be reproduced, in whole or in part, without prior written approval from the lab.</li><li>The laboratory is responsible for all report data except information provided by the client, indicated by (*).</li></ul></div>
    <div class="rf-sig">${sig('Reported By:', '', F.tech)}${sig('Reviewed By:', '', F.qual)}${sig('Approved By:', '', F.dir)}</div>`;
+  if (window.LABSET) try { LABSET.decorate(sheet); } catch(e){ console.error('labset', e); }
 }
 function fit(sh){
   // fill one A4 page without zoom: font offset (--rf-f) and row padding (--rf-pad) are searched against the measured height
@@ -84,48 +101,127 @@ function fit(sh){
   sh.style.width = ''; sh.style.maxWidth = ''; sh.style.setProperty('min-height', '250mm', 'important');
 }
 let busy = false;
+const MAXCOLS = 9;
+function marPlan(){
+  try { const D = MAR_DATA(); const idx = []; D.S.sets.forEach((st, i) => { const n = D.cs[i].idx.length; if (n) idx.push([i, n]); });
+    const plan = []; let cur = [], cols = 0; idx.forEach(([i, n]) => { if (cur.length && cols + n > MAXCOLS) { plan.push(cur); cur = []; cols = 0; } cur.push(i); cols += n; }); if (cur.length) plan.push(cur); return plan.length ? plan : [null]; } catch(e){ return [null]; }
+}
+function procSheet(sh, tab, chunk, plan){
+  sh._rfOrig = sh.innerHTML; sh._rfCls = sh.className;
+  try { window.__RFCHUNK = plan ? plan[chunk] : null; if (window.RPTFORM_BODY && RPTFORM_BODY[tab]) RPTFORM_BODY[tab](sh); build(sh, tab); sh.dataset.rf = '1'; fit(sh); widthGuard(sh); } catch(e){ sh.innerHTML = sh._rfOrig; sh.className = sh._rfCls; console.error('rptform', e); }
+  window.__RFCHUNK = null;
+}
+function widthGuard(sh){
+  // safety: nothing may leave the page width; shrink the whole sheet if any table is wider than the sheet
+  sh.style.width = '190mm'; sh.style.maxWidth = '190mm';
+  const sr = sh.getBoundingClientRect(); let maxR = sr.right, minL = sr.left;
+  sh.querySelectorAll('table,div').forEach(e => { const r = e.getBoundingClientRect(); if (r.width > 0) { if (r.right > maxR) maxR = r.right; if (r.left < minL) minL = r.left; } });
+  const over = Math.max(maxR - sr.right, sr.left - minL, sh.scrollWidth - sh.clientWidth);
+  sh.style.width = ''; sh.style.maxWidth = '';
+  if (over > 2) { const z = Math.max(0.4, sr.width / (sr.width + over)); sh.style.zoom = ((parseFloat(sh.style.zoom) || 1) * z).toFixed(3); sh.dataset.rfZ = '1'; }
+}
 function apply(){
   if (busy) return; busy = true;
   document.querySelectorAll('.tab-section .report-sheet').forEach(sh => {
-    if (sh.dataset.rf) return;
+    if (sh.dataset.rf || sh.classList.contains('rf-extra')) return;
     if (!sh.offsetParent && sh.closest('.tab-section.hidden')) return;
     const tab = (sh.closest('.tab-section') || {id:''}).id.replace('section','');
-    sh._rfOrig = sh.innerHTML; sh._rfCls = sh.className;
-    try { if (window.RPTFORM_BODY && RPTFORM_BODY[tab]) RPTFORM_BODY[tab](sh); build(sh, tab); sh.dataset.rf = '1'; fit(sh); } catch(e){ sh.innerHTML = sh._rfOrig; sh.className = sh._rfCls; console.error('rptform', e); }
+    let plan = null;
+    if (tab === 'Marshall') { plan = marPlan(); if (plan.length > 1) { for (let k = plan.length - 1; k >= 1; k--) { const c = sh.cloneNode(true); c.classList.add('rf-extra'); sh.after(c); procSheet(c, tab, k, plan); } } }
+    procSheet(sh, tab, 0, plan);
   });
   busy = false;
 }
 function restore(){
   busy = true;
-  document.querySelectorAll('.report-sheet[data-rf]').forEach(sh => { sh.innerHTML = sh._rfOrig; sh.className = sh._rfCls; sh.style.zoom = ''; sh.style.minHeight = ''; sh.style.width = ''; sh.style.maxWidth = ''; delete sh.dataset.rf; });
+  document.querySelectorAll('.report-sheet.rf-extra').forEach(n => n.remove());
+  document.querySelectorAll('.report-sheet[data-rf]').forEach(sh => { sh.innerHTML = sh._rfOrig; sh.className = sh._rfCls; sh.style.zoom = ''; sh.style.minHeight = ''; sh.style.width = ''; sh.style.maxWidth = ''; delete sh.dataset.rf; delete sh.dataset.rfZ; });
   busy = false;
 }
 new MutationObserver(() => { document.body.classList.contains('print-report') ? apply() : restore(); }).observe(document.body, { attributes:true, attributeFilter:['class'] });
 window.addEventListener('beforeprint', () => { if (document.body.classList.contains('print-report')) apply(); });
 
-function open(){
-  const F = load(); let d = document.getElementById('rfModal'); if (d) d.remove();
+function open(tabArg){
+  const tab = (typeof tabArg === 'string' && tabArg) || curTab();
+  const F0 = load(); const P = loadP();
+  let d = document.getElementById('rfModal'); if (d) d.remove();
   d = document.createElement('div'); d.id = 'rfModal'; d.className = 'no-print';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
-  d.innerHTML = `<div style="background:#1e293b;color:#e5e7eb;border-radius:12px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:16px">
-   <h3 style="font-weight:800;margin-bottom:6px">بيانات رأس التقرير (مشتركة لكل التبويبات)</h3>
-   <p style="font-size:.8rem;opacity:.8;margin-bottom:10px">كل الحقول فاضية بشكل افتراضي ولا يُدخل البرنامج أي رقم وثيقة. المشروع والعينة والتواريخ تُؤخذ من كل تبويب.</p>
-   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
-   ${FIELDS.map(x => `<label style="font-size:.78rem">${AR[x[0]]}<input data-k="${x[0]}" value="${E(F[x[0]])}" style="width:100%;margin-top:2px;padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff"></label>`).join('')}</div>
-   <div style="display:flex;gap:8px;margin-top:12px"><button class="tb-btn" id="rfSave">حفظ</button><button class="tb-btn warn" id="rfClose">إغلاق</button></div></div>`;
+  const ROLES = { tech: 'Reported By:', qual: 'Reviewed By:', dir: 'Approved By:' };
+  const keyOf = k => ROLES[k] || FIELDS.find(x => x[0] === k)[1];
+  let sel = P.tabSel[tab] || '';
+  const cfgOf = id => id ? P.list.find(p => p.id === id) : P.base;
+  const collect = () => {
+    const c = cfgOf(sel); if (!c) return;
+    c.vals = c.vals || {}; c.hidden = []; c.ren = {};
+    const vals = {};
+    d.querySelectorAll('[data-k]').forEach(i => { const v = i.value.trim(); if (v) vals[i.dataset.k] = v; });
+    d.querySelectorAll('[data-n]').forEach(i => { const v = i.value.trim(); if (v && v !== i.dataset.n) c.ren[i.dataset.n] = v; });
+    d.querySelectorAll('[data-h]').forEach(i => { if (i.checked) c.hidden.push(i.dataset.h); });
+    c.custom = [...d.querySelectorAll('.rf-cr')].map(r => ({ k: r.querySelector('.cn').value.trim(), v: r.querySelector('.cv').value.trim() }));
+    if (sel) c.vals = vals; else F0.__vals = vals;
+    const nm = d.querySelector('#rfPName'); if (sel && nm && nm.value.trim()) c.name = nm.value.trim();
+  };
+  const inp = 'padding:4px 6px;border-radius:6px;border:1px solid #475569;width:100%';
+  const render = () => {
+    const c = cfgOf(sel) || {}; const vals = sel ? (c.vals || {}) : (F0.__vals || F0);
+    const hid = new Set(c.hidden || []), ren = c.ren || {}, cust = c.custom || [];
+    const rowF = (key, arLabel, valKey) => `<div style="display:grid;grid-template-columns:1fr 1.2fr 1.2fr auto;gap:6px;align-items:end;margin-bottom:5px">
+      <div style="font-size:.74rem">${arLabel}</div>
+      ${valKey ? `<input data-k="${valKey}" value="${E(vals[valKey])}" placeholder="القيمة" style="${inp}">` : `<div style="font-size:.7rem;opacity:.7">يأتي من بيانات الاختبار</div>`}
+      <input data-n="${E(key)}" data-nm="1" value="${E(ren[key] || key)}" dir="ltr" title="اسم الحقل في التقرير" style="${inp}">
+      <label style="font-size:.72rem;white-space:nowrap"><input type="checkbox" data-h="${E(key)}" ${hid.has(key) ? 'checked' : ''}> إخفاء</label></div>`;
+    const AR2 = { 'Project*':'المشروع','Sampling Date*':'تاريخ أخذ العينة','Testing Date':'تاريخ الاختبار','Tested By':'اختبر بواسطة','Sample ID':'رقم العينة','Description':'الوصف' };
+    d.innerHTML = `<div style="background:#1e293b;color:#e5e7eb;border-radius:12px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:16px">
+     <h3 style="font-weight:800;margin-bottom:6px">بيانات رأس التقرير والمشاريع</h3>
+     <p style="font-size:.78rem;opacity:.8;margin-bottom:8px">اختر المشروع لهذا الاختبار ليملأ الرأس، وعدّل أي قيمة هنا لهذا الاختبار. تقدر تغيّر اسم أي حقل (يظهر بهذا الاسم في التقرير) أو تخفيه، وتضيف حقولًا خاصة. كل شيء فاضي افتراضيًا. الحفظ محلي ويُرفع مع المزامنة.</p>
+     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:10px">
+       <label style="font-size:.78rem;flex:1;min-width:200px">المشروع المستخدم في هذا الاختبار
+         <select id="rfSel" style="${inp}"><option value="">(بدون مشروع: الإعدادات العامة)</option>${P.list.map(p => `<option value="${E(p.id)}" ${p.id === sel ? 'selected' : ''}>${E(p.name || 'مشروع')}</option>`).join('')}</select></label>
+       ${sel ? `<label style="font-size:.78rem;flex:1;min-width:160px">اسم المشروع<input id="rfPName" value="${E(c.name)}" style="${inp}"></label>` : ''}
+       <button class="tb-btn" id="rfNew">مشروع جديد</button>
+       ${sel ? '<button class="tb-btn warn" id="rfDelP">حذف المشروع</button>' : ''}
+     </div>
+     <div style="font-size:.7rem;opacity:.7;display:grid;grid-template-columns:1fr 1.2fr 1.2fr auto;gap:6px;margin-bottom:3px"><span>الحقل</span><span>القيمة</span><span>الاسم في التقرير</span><span></span></div>
+     ${FIELDS.map(x => rowF(keyOf(x[0]), AR[x[0]], x[0])).join('')}
+     ${DERIVED.map(k => rowF(k, AR2[k], '')).join('')}
+     <div style="font-weight:700;margin:10px 0 4px;font-size:.85rem">حقول خاصة تظهر في الرأس</div>
+     <div id="rfCust">${cust.map(cu => `<div class="rf-cr" style="display:grid;grid-template-columns:1fr 1fr auto auto auto;gap:6px;margin-bottom:5px"><input class="cn" value="${E(cu.k)}" placeholder="اسم الحقل" style="${inp}"><input class="cv" value="${E(cu.v)}" placeholder="القيمة" style="${inp}"><button class="tb-btn up" type="button">أعلى</button><button class="tb-btn dn" type="button">أسفل</button><button class="tb-btn warn rm" type="button">حذف</button></div>`).join('')}</div>
+     <button class="tb-btn" id="rfAddC" type="button">إضافة حقل</button>
+     <div style="display:flex;gap:8px;margin-top:12px"><button class="tb-btn" id="rfSave">حفظ</button><button class="tb-btn warn" id="rfClose">إغلاق</button></div></div>`;
+    if (!document.getElementById('rfModalCss')) { const st = document.createElement('style'); st.id = 'rfModalCss'; st.textContent = '#rfModal input,#rfModal select,#rfModal textarea{background:#0f172a!important;color:#fff!important;border-color:#64748b!important}#rfModal input[type=checkbox]{width:auto!important}'; document.head.appendChild(st); }
+    else document.getElementById('rfModalCss').textContent = '#rfModal input,#rfModal select,#rfModal textarea{background:#0f172a!important;color:#fff!important;border-color:#64748b!important}#rfModal input[type=checkbox]{width:auto!important}';
+    d.querySelector('#rfClose').onclick = () => d.remove();
+    d.querySelector('#rfSel').onchange = e => { collect(); sel = e.target.value; P.tabSel[tab] = sel; render(); };
+    d.querySelector('#rfNew').onclick = () => { collect(); const id = 'p' + Date.now().toString(36); P.list.push({ id, name: 'مشروع ' + (P.list.length + 1), vals: {}, hidden: [], ren: {}, custom: [] }); sel = id; P.tabSel[tab] = id; render(); };
+    const dp = d.querySelector('#rfDelP'); if (dp) dp.onclick = () => { if (!confirm('حذف هذا المشروع؟')) return; P.list = P.list.filter(p => p.id !== sel); Object.keys(P.tabSel).forEach(k => { if (P.tabSel[k] === sel) delete P.tabSel[k]; }); sel = ''; render(); };
+    d.querySelector('#rfAddC').onclick = () => { collect(); const cc = cfgOf(sel); cc.custom.push({ k: '', v: '' }); render(); };
+    d.querySelectorAll('.rf-cr').forEach((r, i) => {
+      r.querySelector('.rm').onclick = () => { collect(); cfgOf(sel).custom.splice(i, 1); render(); };
+      r.querySelector('.up').onclick = () => { collect(); const a = cfgOf(sel).custom; if (i > 0) { [a[i-1], a[i]] = [a[i], a[i-1]]; } render(); };
+      r.querySelector('.dn').onclick = () => { collect(); const a = cfgOf(sel).custom; if (i < a.length - 1) { [a[i+1], a[i]] = [a[i], a[i+1]]; } render(); };
+    });
+    d.querySelector('#rfSave').onclick = () => {
+      collect();
+      if (!sel && F0.__vals) { const o = F0.__vals; save(o); }
+      saveP(P); d.remove();
+    };
+    if (window.applyLang) try { applyLang(); } catch(e){}
+  };
+  render();
   document.body.appendChild(d);
-  d.querySelector('#rfClose').onclick = () => d.remove();
-  d.querySelector('#rfSave').onclick = () => { const o = {}; d.querySelectorAll('input[data-k]').forEach(i => { if (i.value.trim()) o[i.dataset.k] = i.value.trim(); }); save(o); d.remove(); };
-  if (window.applyLang) try { applyLang(); } catch(e){}
 }
+function getLib(){ return { F: load(), P: loadP() }; }
+function setLib(o){ if (o && o.F) save(o.F); if (o && o.P) saveP(o.P); }
 window.RPTFORM = { open, apply, restore, load };
+window.PROJ_LIB = { get: getLib, set: setLib };
 })();
 /* ---- Marshall + Gmb + air voids combined body (layout of the lab form, page 3) ---- */
 window.RPTFORM_BODY = window.RPTFORM_BODY || {};
 RPTFORM_BODY.Marshall = function(sh){
   const E2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); const D = MAR_DATA(); const S = D.S, K = D.K, r = D.r, num = D.num;
   const keep = [...sh.querySelectorAll('.rpt-trio')].map(t => t.outerHTML).join('');
-  const sets = S.sets.map((st, i) => ({ st, i, c: D.cs[i], rs: D.cs[i].idx.map(x => ({ sp: S.specs[x.i], c: D.calcSpec(S.specs[x.i]) })) })).filter(x => x.rs.length);
+  const sets = S.sets.map((st, i) => ({ st, i, c: D.cs[i], rs: D.cs[i].idx.map(x => ({ sp: S.specs[x.i], c: D.calcSpec(S.specs[x.i]) })) })).filter(x => x.rs.length && (!window.__RFCHUNK || window.__RFCHUNK.includes(x.i)));
   const nb = sets.reduce((a, x) => a + x.rs.length, 0) || 1;
   const grp = sets.map(x => `<th colspan="${x.rs.length}">${E2(x.st.name || 'Set ' + (x.i + 1))} (${x.st.cond === 'soak' ? 'soaked / conditioned' : 'standard bath'}${x.st.pb ? ', Pb ' + E2(x.st.pb) + ' %' : ''})</th>`).join('');
   const cells = fn => sets.map(x => x.rs.map(y => `<td>${fn(y.sp, y.c, x)}</td>`).join('')).join('');

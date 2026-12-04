@@ -102,7 +102,7 @@ const QRV = (function () {
   }
   let busy = false;
   async function beforePrint() {
-    if (busy) return; busy = true;
+    if (busy) return; if (window.LABSET && !LABSET.get().qr) return; busy = true;
     try {
       await sleep(120);
       const sheets = printableSheets(); if (!sheets.length) return;
@@ -136,7 +136,7 @@ const QRV = (function () {
   function refresh() { const b = document.getElementById('qrFab'); if (b) b.textContent = 'QR' + (Object.keys(PUB()).length ? ' (' + Object.keys(PUB()).length + ')' : ''); }
   document.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('button'); b.id = 'qrFab'; b.className = 'tb-btn no-print'; b.title = 'QR التحقق من التقارير'; b.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:900';
-    b.onclick = open; document.body.appendChild(b); refresh();
+    b.onclick = open; /* floating button removed: QR manager opens from the settings panel */
   });
   return { open, prepare, beforePrint, linkOf, sha, PUB };
 })();

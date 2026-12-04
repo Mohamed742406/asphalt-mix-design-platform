@@ -59,13 +59,13 @@ function cycleRptStyle(tab){
 /* شريط التبويب: مثال + تصدير/استيراد + إكسيل + نمط التقرير + طباعة + قفل + تعيين */
 function tabBar(tab, title){
   return `<div class="tab-bar no-print"><span class="tb-title">${title}</span><div style="display:flex;gap:8px;flex-wrap:wrap">
-   <button class="tb-btn" onclick="tabDemo('${tab}')">تحميل مثال تجريبي</button>
+   <button class="tb-btn" onclick="tabDemo('${tab}')">تحميل مثال تجريبي</button>${window.HARA && HARA.has(tab) ? `<button class="tb-btn" onclick="HARA.load('${tab}')">ديمو الحرمين</button>` : ''}
    <button class="tb-btn" onclick="tabExport('${tab}')">تصدير</button>
    <button class="tb-btn" onclick="tabImport('${tab}')">استيراد</button>
    <button class="tb-btn tb-nolock" onclick="tabExcel('${tab}')">تصدير إكسيل</button>
    <button class="tb-btn" onclick="cycleRptStyle('${tab}')">نمط التقرير: <span id="rptstyle_${tab}">${rptStyleName(tab)}</span></button>
    <button class="tb-btn" onclick="openSpecGuide('${tab}')">مرجع المواصفة</button>
-   <button class="tb-btn tb-nolock" onclick="RPTFORM.open()">بيانات رأس التقرير</button>
+   <button class="tb-btn tb-nolock" onclick="RPTFORM.open('${tab}')">بيانات رأس التقرير</button>
    <button class="tb-btn tb-nolock" onclick="printReport('${tab}')">التقرير النهائي (طباعة)</button>
    <button class="tb-btn warn" onclick="tabReset('${tab}')">إعادة تعيين</button>
    <button class="tb-btn tb-nolock" id="lockBtn_${tab}" onclick="toggleTabLock('${tab}')"><span class="lk-tx">قفل النتائج</span></button></div></div>

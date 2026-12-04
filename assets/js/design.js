@@ -346,6 +346,7 @@ function savedRender(){
    <div style="align-self:end"><button class="tb-btn" onclick="DESIGN.saveCurrent()">حفظ التصميم الحالي</button> <button class="tb-btn" onclick="DESIGN.loadSaved()">تحميل</button> <button class="tb-btn warn" onclick="DESIGN.delSaved()">حذف</button></div></div>`;
 }
 window.DESIGN_JMF = name => { try { const k = key(name); const r = universe().find(x => key(x.sieve) === k); if (!r) return null; const jm = (S.jmf[r.k] != null && S.jmf[r.k] !== '') ? num(S.jmf[r.k]) : null, tol = tolFor(r.k); if (jm == null || tol == null) return null; return { lo: jm - tol, hi: Math.min(100, jm + tol) }; } catch(e) { return null; } };
+window.DESIGN_LIMITS = () => { try { const c = current(); if (!c || !S.gradingKey) return null; const sr = specRows(); const rows = {}; universe().forEach(r => { const sp = specFor(r); if (sp && (sp.lo != null || sp.hi != null)) rows[r.k] = { lo: sp.lo, hi: sp.hi }; }); if (!Object.keys(rows).length) return null; return { key: S.gradingKey, name: c.label, src: sr.src || '', rows }; } catch (e) { return null; } };
 window.DESIGN_OBC = () => { const pts = trialPoints(), obc = num(S.obc); return { obc, uw: obc!=null ? interp(pts,'uw',obc) : null }; };
 window.DESIGN = {
   lset(k,v){ (S.lim=S.lim||{})[k]=v; trialsCalc(); saveTab('Design'); },

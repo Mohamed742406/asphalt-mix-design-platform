@@ -16,7 +16,7 @@ function limitOptions(){
   if (p.projects) Object.entries(p.projects).forEach(([k,v]) => o.push({ k:'p:'+k, label:v.nameAr }));
   if (p.marshallCriteria) o.push({ k:'mot', label:'جدول 12 من دليل MOT (فئة + طبقة + NMS)' });
   if (p.marshallClasses) o.push({ k:'saudi', label:'الجدول 8-5-2 من المواصفات السعودية' });
-  if (p.marshallClassesEgypt) o.push({ k:'egypt', label:'جدول (٣-٣-١) من الكود المصري' });
+  if (p.marshallClassesEgypt) o.push({ k:'egypt', label:'جدول (3-3-1) من الكود المصري' });
   o.push({ k:'manual', label:'حدود يدخلها المستخدم (بدون مصدر)' });
   return o;
 }
@@ -48,7 +48,7 @@ function limits(){
     L.src = e.src; L.stabMin = c.stabLb[lay] * K.units.kgPerLbf; L.blows = c.blows;
     L.flow = [e.flow001in[0] * 0.254, e.flow001in[1] * 0.254]; L.va = c.vaPct[lay]; L.vmaMin = c.vmaMin;
     L.note.push(e.unitNote);
-    if (lay === 'base' && c.vaBasePrinted) L.note.push('فراغات الهواء لرابطة/ثقيل مطبوعة «' + c.vaBasePrinted + '» في جدول (٣-٣-١) بلا مدى: تُعرض كما طُبعت ولا تُقيَّم تلقائيًا — حد القبول مدخل مشروع (أدخله من «حدود يدخلها المستخدم» عند اعتماده).');
+    if (lay === 'base' && c.vaBasePrinted) L.note.push('فراغات الهواء لرابطة/ثقيل مطبوعة «' + c.vaBasePrinted + '» في جدول (3-3-1) بلا مدى: تُعرض كما طُبعت ولا تُقيَّم تلقائيًا — حد القبول مدخل مشروع (أدخله من «حدود يدخلها المستخدم» عند اعتماده).');
     L.note.push('سماح نسبة الأسفلت: ±'+e.bitumenTolPct+'٪ — '+e.bitumenTolSrc);
   } else if (k === 'manual') {
     L.src = 'مدخل مستخدم بدون مصدر';

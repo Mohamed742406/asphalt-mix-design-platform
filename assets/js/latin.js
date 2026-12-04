@@ -15,4 +15,13 @@
   const apply = r => { if (!r || !r.querySelectorAll) return; if (r.matches && r.matches(SEL) && r.lang !== 'en') r.lang = 'en'; r.querySelectorAll(SEL).forEach(e => { if (e.lang !== 'en') e.lang = 'en'; }); };
   const start = () => { apply(document); new MutationObserver(ms => ms.forEach(m => { m.addedNodes.forEach(n => { if (n.nodeType === 1) apply(n); }); if (m.type === 'attributes') apply(m.target); })).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type'] }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  /* شبكة أمان: أي رقم عربي/فارسي يظهر كنص في الصفحة يتحول لإنجليزي (النصوص فقط، ولا يمس الحقول ولا السكربت) */
+  (function () {
+    const RX = /[\u0660-\u0669\u06F0-\u06F9]/, MAP = c => String.fromCharCode(c.charCodeAt(0) - (c.charCodeAt(0) >= 0x6F0 ? 0x6F0 : 0x660) + 48);
+    const conv = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null); let n; while ((n = w.nextNode())) { const p = n.parentNode && n.parentNode.nodeName; if (p === 'SCRIPT' || p === 'STYLE' || p === 'TEXTAREA') continue; if (RX.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, MAP); } };
+    let q = false; const run = () => { q = false; if (document.body) conv(document.body); };
+    const start = () => { run(); new MutationObserver(() => { if (!q) { q = true; setTimeout(run, 60); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
 })();

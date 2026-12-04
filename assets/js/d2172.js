@@ -97,7 +97,7 @@ function html(){
   <div id="d21_msg"></div>
   <h2>اختبار التدرج</h2>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><label style="font-weight:700;font-size:13px">نوع الخلطة (حدود المواصفة)</label>
-   <select style="min-width:240px" onchange="D2172.preset(this.value)">${presetOpts()}</select><span class="a-note">${getProfile().gradings?getProfile().gradings.src:''}</span></div>
+   <span id="d21_limname" class="a-note" style="font-weight:700"></span><button class="tb-btn" onclick="D2172.limApply(true)">تحديث الحدود من التدرج المجمع</button><button class="tb-btn" onclick="switchTab('Comb')">فتح التدرج المجمع</button><span class="a-note">الحدود تُختار في تبويب التدرج المجمع فقط وتُقرأ من هناك.</span></div>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">محور المناخل في رسم التدرج</label>
    <select onchange="D2172.set('axis',this.value)"><option value="log"${S.axis!=='p45'?' selected':''}>لوغاريتمي (فتحة المنخل بالمم)</option><option value="p45"${S.axis==='p45'?' selected':''}>FHWA 0.45 power (الفتحة بالمم أس 0.45)</option></select><span class="a-note">${AXIS_SRC}</span></div>
   <div class="table-wrap"><table class="grad-table"><thead><tr><th>فتحة المنخل<br>(مم)</th><th>الوزن<br>المحتجز</th><th>المحتجز<br>التراكمي</th><th>النسبة<br>المحتجزة</th><th>النسبة<br>المارة</th><th>حد أدنى</th><th>حد أقصى</th><th>سماحية<br>JMF</th><th>مطابق<br>(x=لا)</th><th class="no-print">إجراء</th></tr></thead><tbody id="d21_gb"></tbody></table></div>
@@ -162,7 +162,7 @@ function show(){
    ${RE.sign('Tested by')}`;
   saveTab('D2172');
 }
-function mount(){ g('sectionD2172').innerHTML = html(); gradBody(); show(); }
+function mount(){ g('sectionD2172').innerHTML = html(); gradBody(); show(); setTimeout(() => { try { D2172.limApply(false); } catch(e){} }, 0); }
 window.D2172_DATA = () => ({ S, K, c: calc(), num, dp: parseInt(S.dp,10) });
 window.D2172 = {
   set(k,v,re){ S[k]=v; if(re) mount(); else show(); },
@@ -170,13 +170,20 @@ window.D2172 = {
   addRow(){ S.gradRows.push({name:'',open:'',ret:'',lo:'',hi:'',tol:''}); gradBody(); show(); },
   del(i){ const r=S.gradRows[i]; if ((r.ret!==''||r.lo!==''||r.hi!=='') && !confirm('الصف فيه بيانات. متأكد من حذفه؟')) return; S.gradRows.splice(i,1); gradBody(); show(); },
   row(i,k,v){ if(k==='open'){ v=cleanNum(v); S.gradRows[i].name=lbl(v); } S.gradRows[i][k]=v; show(); },
+  limApply(force){ const L = window.DESIGN_LIMITS && DESIGN_LIMITS(); const el = g('d21_limname');
+    if (!L) { if (el) el.textContent = 'لم يُحدَّد نوع الخلطة في التدرج المجمع'; if (force) alert('اختر نوع الخلطة والحدود من تبويب التدرج المجمع أولًا.'); return; }
+    if (el) el.textContent = L.name;
+    if (!force && S.limKey === L.key) return;
+    const kk = v => { const x = parseFloat(v); return isNaN(x) ? null : String(x); };
+    S.gradRows.forEach(r => { const k = kk(r.open); const lm = k != null ? L.rows[k] : null; r.lo = lm && lm.lo != null ? String(lm.lo) : ''; r.hi = lm && lm.hi != null ? String(lm.hi) : ''; });
+    S.limKey = L.key; gradBody(); show(); },
   preset(v){ S.preset=v; if(!v) return;
     const gi=(getProfile().gradings||{items:{}}).items[v.slice(2)]; if(!gi) return;
     S.gradRows = gi.rows.map(x=>({name:lbl(x.sieve), open:String(x.sieve), ret:'', lo:x.spec&&x.spec[0]!=null?String(x.spec[0]):'', hi:x.spec&&x.spec[1]!=null?String(x.spec[1]):'', tol:''}));
     mount(); }
 };
 TAB_HOOKS.D2172 = {
-  onShow(){ if(!g('d21_res')) mount(); },
+  onShow(){ if(!g('d21_res')) mount(); D2172.limApply(false); },
   onProfile(){ if(g('d21_res')) show(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
   setState(s){ S = Object.assign(blank(), s); fixRows(S.gradRows); mount(); },

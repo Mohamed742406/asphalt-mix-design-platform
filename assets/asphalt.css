@@ -257,3 +257,6 @@ body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t.vcf th
 
 /* معاينة التقرير لا تظهر داخل التبويبات: التقرير يظهر عند الطباعة فقط (body.print-report يضاف وقت الطباعة) */
 body:not(.print-report) .report-sheet{display:none !important}
+/* v24: multi-sheet reports start on a new page; wrap long set headers so tables never exceed the page width */
+body.print-report .report-sheet.rf-sheet + .report-sheet.rf-sheet{break-before:page;page-break-before:always}
+.rf-sheet .mf-t th{white-space:normal !important;word-break:break-word;overflow-wrap:anywhere}

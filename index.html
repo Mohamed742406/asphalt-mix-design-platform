@@ -94,11 +94,13 @@
       <h2 class="text-2xl font-bold text-gray-800">لوحة التحكم — Control Panel</h2>
       <p class="text-gray-600">اختر بروفايل المواصفة أعلى الصفحة. كل بروفايل مستقل بحدوده ووحداته ومرجعه، وكل تقرير يطبع اسم البروفايل واسم الطريقة والمرجع.</p>
     </div>
+    <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold text-gray-800 mb-3">التحقق من التقارير (QR) وبيانات الرأس</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tb-btn" onclick="QRV.open()">إدارة QR التحقق</button><button class="tb-btn" onclick="RPTFORM.open()">المشاريع وبيانات رأس التقرير</button></div></div>
     <div class="section-card p-6 mb-6">
       <h3 class="text-lg font-bold text-gray-800 mb-3">البروفايلات</h3>
       <div id="profileCards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </div>
     <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold text-gray-800 mb-2">التقرير الموحد للمشروع</h3><p class="a-note mb-2">يطبع تقارير كل التبويبات التي فيها نتائج مكتملة في ملف واحد، كل تقرير في صفحة مستقلة.</p><button class="tb-btn" style="background:#3a5a8c;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:700" onclick="printUnified()">طباعة التقرير الموحد</button></div>
+    <div class="section-card p-6 mb-6" id="labPanel"></div>
     <div class="section-card p-6 mb-6" id="syncPanel"></div>
   </div>
 
@@ -166,6 +168,8 @@
 <script src="assets/js/sync.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/js/qrverify.js"></script>
+<script src="assets/js/labset.js"></script>
+<script src="assets/js/haramain.js"></script>
 <script src="assets/js/themes.js"></script>
 <script src="assets/js/i18n-dict2.js"></script>
 <script src="assets/js/i18n.js"></script>
