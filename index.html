@@ -7,9 +7,11 @@
 <script src="fbconfig.js"></script>
 <script src="assets/tailwind-browser.js"></script>
 <script src="assets/chart.umd.js"></script>
+<script src="assets/js/chart-defaults.js"></script>
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/legacy.css">
 <link rel="stylesheet" href="assets/theme.css">
 <link rel="stylesheet" href="assets/mobile.css">
 <link rel="stylesheet" href="assets/asphalt.css">
@@ -36,12 +38,22 @@
 
   <div class="sb-group-label">الركام</div>
   <button id="tabC136" class="sb-item" onclick="switchTab('C136')" title="التحليل المنخلي للركام C136"><span class="sb-label">التحليل المنخلي</span><span class="sb-std">C136</span><span class="sb-badge" id="badge_C136"></span></button>
+  <button id="tabC127" class="sb-item" onclick="switchTab('C127')" title="الوزن النوعي والامتصاص للركام الخشن C127"><span class="sb-label">الوزن النوعي للخشن</span><span class="sb-std">C127</span><span class="sb-badge" id="badge_C127"></span></button>
+  <button id="tabC128" class="sb-item" onclick="switchTab('C128')" title="الوزن النوعي والامتصاص للركام الناعم C128"><span class="sb-label">الوزن النوعي للناعم</span><span class="sb-std">C128</span><span class="sb-badge" id="badge_C128"></span></button>
+  <button id="tabC131" class="sb-item" onclick="switchTab('C131')" title="لوس أنجلوس C131"><span class="sb-label">لوس أنجلوس</span><span class="sb-std">C131</span><span class="sb-badge" id="badge_C131"></span></button>
+  <button id="tabD4791" class="sb-item" onclick="switchTab('D4791')" title="الحبيبات المفلطحة والمستطيلة D4791-99"><span class="sb-label">مفلطحة ومستطيلة</span><span class="sb-std">D4791</span><span class="sb-badge" id="badge_D4791"></span></button>
+  <button id="tabC88" class="sb-item" onclick="switchTab('C88')" title="صلابة الركام بكبريتات الصوديوم أو المغنسيوم C88-13"><span class="sb-label">الصلابة بكبريتات</span><span class="sb-std">C88</span><span class="sb-badge" id="badge_C88"></span></button>
+  <button id="tabSE" class="sb-item" onclick="switchTab('SE')"><span class="sb-label">مكافئ الرمل</span><span class="sb-std">D2419</span><span class="sb-badge" id="badge_SE"></span></button>
 
   <div class="sb-divider"></div>
   <div class="sb-group-label">تصميم الخلطة</div>
   <button id="tabDesign" class="sb-item" onclick="switchTab('Design')"><span class="sb-label">تصميم الخلطة</span><span class="sb-std">JMF</span><span class="sb-badge" id="badge_Design"></span></button>
   <button id="tabMarshall" class="sb-item" onclick="switchTab('Marshall')"><span class="sb-label">مارشال</span><span class="sb-std">D6927</span><span class="sb-badge" id="badge_Marshall"></span></button>
   <button id="tabGmm" class="sb-item" onclick="switchTab('Gmm')"><span class="sb-label">الوزن النوعي الأقصى</span><span class="sb-std">D2041</span><span class="sb-badge" id="badge_Gmm"></span></button>
+  <button id="tabTSR" class="sb-item" onclick="switchTab('TSR')"><span class="sb-label">نسبة المقاومة الشدّية TSR</span><span class="sb-std">D4867</span><span class="sb-badge" id="badge_TSR"></span></button>
+  <button id="tabIDT" class="sb-item" onclick="switchTab('IDT')"><span class="sb-label">الشد غير المباشر</span><span class="sb-std">D6931</span><span class="sb-badge" id="badge_IDT"></span></button>
+  <button id="tabIGN" class="sb-item" onclick="switchTab('IGN')"><span class="sb-label">فرن الاشتعال</span><span class="sb-std">D6307</span><span class="sb-badge" id="badge_IGN"></span></button>
+  <button id="tabCAN" class="sb-item" onclick="switchTab('CAN')"><span class="sb-label">كانتابرو</span><span class="sb-std">TP 108</span><span class="sb-badge" id="badge_CAN"></span></button>
 
   <div class="sb-divider"></div>
   <div class="sb-group-label">ضبط الجودة</div>
@@ -58,6 +70,10 @@
   <button id="tabD92" class="sb-item" onclick="switchTab('D92')"><span class="sb-label">الوميض كليفلاند</span><span class="sb-std">D92</span><span class="sb-badge" id="badge_D92"></span></button>
   <button id="tabD70" class="sb-item" onclick="switchTab('D70')"><span class="sb-label">الكثافة بالبكنومتر</span><span class="sb-std">D70</span><span class="sb-badge" id="badge_D70"></span></button>
   <button id="tabD2170" class="sb-item" onclick="switchTab('D2170')"><span class="sb-label">اللزوجة الحركية</span><span class="sb-std">D2170</span><span class="sb-badge" id="badge_D2170"></span></button>
+  <button id="tabD2042" class="sb-item" onclick="switchTab('D2042')"><span class="sb-label">الذوبانية</span><span class="sb-std">D2042</span><span class="sb-badge" id="badge_D2042"></span></button>
+  <button id="tabD95" class="sb-item" onclick="switchTab('D95')"><span class="sb-label">الماء بالتقطير</span><span class="sb-std">D95</span><span class="sb-badge" id="badge_D95"></span></button>
+  <button id="tabD4402" class="sb-item" onclick="switchTab('D4402')"><span class="sb-label">اللزوجة الدورانية</span><span class="sb-std">D4402</span><span class="sb-badge" id="badge_D4402"></span></button>
+  <button id="tabRTFOT" class="sb-item" onclick="switchTab('RTFOT')"><span class="sb-label">RTFOT</span><span class="sb-std">D2872</span><span class="sb-badge" id="badge_RTFOT"></span></button>
   <div class="sb-footer">ASTM &nbsp;·&nbsp; AASHTO</div>
 </nav>
 
@@ -70,7 +86,7 @@
       <select id="accentSelect" onchange="ELKTHEME.setAccent(this.value)" title="لون المنصة" style="background:#fff;color:#1f2937;border-radius:8px;padding:4px 8px;font-family:inherit;font-weight:700">
         <option value="blue">كحلي</option><option value="green">أخضر</option><option value="maroon">عنابي</option><option value="sand">رملي</option>
       </select>
-      <button id="modeBtn" class="tb-btn" onclick="ELKTHEME.toggleMode()" title="تبديل الوضع الليلي/النهاري">🌙 ليلي</button>
+      <button id="modeBtn" class="tb-btn" onclick="ELKTHEME.toggleMode()" title="تبديل الوضع الليلي/النهاري"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 13.1A8.6 8.6 0 1 1 10.9 3.4a7 7 0 0 0 9.7 9.7Z"/></svg> ليلي</button>
     </span>
   </div>
 
@@ -83,6 +99,7 @@
       <h3 class="text-lg font-bold text-gray-800 mb-3">البروفايلات</h3>
       <div id="profileCards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </div>
+    <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold text-gray-800 mb-2">التقرير الموحد للمشروع</h3><p class="a-note mb-2">يطبع تقارير كل التبويبات التي فيها نتائج مكتملة في ملف واحد، كل تقرير في صفحة مستقلة.</p><button class="tb-btn" style="background:#3a5a8c;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:700" onclick="printUnified()">طباعة التقرير الموحد</button></div>
     <div class="section-card p-6 mb-6" id="syncPanel"></div>
   </div>
 
@@ -100,6 +117,20 @@
   <div id="sectionD92" class="tab-section hidden"></div>
   <div id="sectionD70" class="tab-section hidden"></div>
   <div id="sectionD2170" class="tab-section hidden"></div>
+  <div id="sectionRTFOT" class="tab-section hidden"></div>
+  <div id="sectionTSR" class="tab-section hidden"></div>
+  <div id="sectionIDT" class="tab-section hidden"></div>
+  <div id="sectionC127" class="tab-section hidden"></div>
+  <div id="sectionC128" class="tab-section hidden"></div>
+  <div id="sectionC131" class="tab-section hidden"></div>
+  <div id="sectionD4791" class="tab-section hidden"></div>
+  <div id="sectionC88" class="tab-section hidden"></div>
+  <div id="sectionSE" class="tab-section hidden"></div>
+  <div id="sectionD2042" class="tab-section hidden"></div>
+  <div id="sectionD95" class="tab-section hidden"></div>
+  <div id="sectionD4402" class="tab-section hidden"></div>
+  <div id="sectionIGN" class="tab-section hidden"></div>
+  <div id="sectionCAN" class="tab-section hidden"></div>
 </div>
 </div>
 
@@ -114,6 +145,7 @@
 <script src="assets/data/qty.js"></script>
 <script src="assets/data/d2995.js"></script>
 <script src="assets/data/bitumen.js"></script>
+<script src="assets/data/newtests.js"></script>
 <script src="assets/js/c136.js"></script>
 <script src="assets/js/d2172.js"></script>
 <script src="assets/js/design.js"></script>
@@ -122,12 +154,19 @@
 <script src="assets/js/corethick.js"></script>
 <script src="assets/js/qty.js"></script>
 <script src="assets/js/spray.js"></script>
+<script src="assets/js/rtfot.js"></script>
 <script src="assets/js/bitumen.js"></script>
+<script src="assets/js/newtests.js"></script>
+<script src="assets/js/rptform.js"></script>
 <script src="assets/js/placeholders.js"></script>
 <script src="assets/data/specguide.js"></script>
 <script src="assets/js/specguide.js"></script>
+<script src="assets/js/legacyx.js"></script>
+<script src="assets/js/xlsx.js"></script>
 <script src="assets/js/sync.js"></script>
 <script src="assets/js/themes.js"></script>
+<script src="assets/js/i18n-dict2.js"></script>
+<script src="assets/js/i18n.js"></script>
 <script src="assets/js/init.js"></script>
 </body>
 </html>
