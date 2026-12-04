@@ -206,7 +206,7 @@ function tables(){
    ['الثبات المصحح (كجم)', c=>r(c.cstab,0), c=>judge(c.cstab,L.stabMin,'min'), ()=>'≥ '+limTxt(L.stabMin)],
    ['الانسياب (مم)', c=>r(c.flow,1), c=>judge(c.flow,L.flow,'range'), ()=>limTxt(L.flow)],
    ['%Gmm', c=>r(c.pGmm,2), null],
-   ['Va % (AV)', c=>r(c.av,1), c=>judge(c.av,L.va,'range'), ()=>limTxt(L.va)],
+   ['Va % (AV)', c=>r(c.av,2), c=>judge(c.av,L.va,'range'), ()=>limTxt(L.va)],
    ['VMA %', c=>r(c.vma,1), c=>judge(c.vma,L.vmaMin,'min'), ()=>'≥ '+limTxt(L.vmaMin)],
    ...(L.vmaGseMin!=null||S.limSrc==='saudi' ? [['VMA (Gse) %', c=>r(c.vmaGse,1), c=>judge(c.vmaGse,L.vmaGseMin,'min'), ()=>L.vmaGseMin!=null?'≥ '+limTxt(L.vmaGseMin):'-']] : []),
    ['VFA %', c=>r(c.vfa,1), c=>judge(c.vfa,L.vfa,'range'), ()=>limTxt(L.vfa)],
@@ -232,7 +232,7 @@ function report({L,cs}){
   <table class="a-tbl"><thead><tr><th>#</th><th>Set</th><th>Height (mm)</th><th>Gmb at 25 °C</th><th>Density (kg/m³)</th><th>Absorption %</th><th>Measured stability (kg / N)</th><th>Corrected stability (kg / N)</th><th>Flow (mm)</th></tr></thead><tbody>` +
   S.specs.map((sp,i)=>{ const c = calcSet(sp.set).rs[calcSet(sp.set).idx.findIndex(x=>x.i===i)]; return `<tr><td>${i+1} ${esc(sp.id)}</td><td>${sp.set+1}</td><td>${h25(num(sp.h))}</td><td>${r(c.gmb,3)}</td><td>${c.dens!=null?Number(c.dens).toPrecision(4):'-'}</td><td>${r(c.abs,1)}</td><td>${r(c.stab,0)} / ${n50(c.stab)}</td><td>${r(c.cstab,0)} / ${n50(c.cstab)}</td><td>${r(c.flowMm,2)}</td></tr>`; }).join('') + `</tbody></table>
   <table class="a-tbl" style="margin-top:8px"><thead><tr><th>Item</th>${S.sets.map((s,i)=>`<th>${esc(s.name)} (Pb ${esc(s.pb)||'-'})</th>`).join('')}</tr></thead><tbody>` +
-  [['Gmb at 25 °C',c=>r(c.gmb,3)],['Density (kg/m³)',c=>c.dens!=null?Number(c.dens).toPrecision(4):'-'],['Measured stability (kg / N)',c=>r(c.stabM,0)+' / '+n50(c.stabM)],['Corrected stability (kg / N)',c=>r(c.cstab,0)+' / '+n50(c.cstab)],['Flow (mm)',c=>r(c.flow,1)],['Test temperature (°C)',(c,i)=>S.sets[i].temp!==''?r(num(S.sets[i].temp),1):'-'],['Va %',c=>r(c.av,1)],['VMA %',c=>r(c.vma,1)],['VFA %',c=>r(c.vfa,1)],['Pbe %',c=>r(c.pbe,1)],['DP',c=>r(c.dp,2)],['Stability loss %',c=>r(c.loss,1)]].map(x=>`<tr><td>${x[0]}</td>${cs.map((c,i)=>`<td>${x[1](c,i)}</td>`).join('')}</tr>`).join('') + `</tbody></table>
+  [['Gmb at 25 °C',c=>r(c.gmb,3)],['Density (kg/m³)',c=>c.dens!=null?Number(c.dens).toPrecision(4):'-'],['Measured stability (kg / N)',c=>r(c.stabM,0)+' / '+n50(c.stabM)],['Corrected stability (kg / N)',c=>r(c.cstab,0)+' / '+n50(c.cstab)],['Flow (mm)',c=>r(c.flow,1)],['Test temperature (°C)',(c,i)=>S.sets[i].temp!==''?r(num(S.sets[i].temp),1):'-'],['Va %',c=>r(c.av,2)],['VMA %',c=>r(c.vma,1)],['VFA %',c=>r(c.vfa,1)],['Pbe %',c=>r(c.pbe,1)],['DP',c=>r(c.dp,2)],['Stability loss %',c=>r(c.loss,1)]].map(x=>`<tr><td>${x[0]}</td>${cs.map((c,i)=>`<td>${x[1](c,i)}</td>`).join('')}</tr>`).join('') + `</tbody></table>
   <div class="a-note">${RE.marshallNotes(S.limSrc, p, S).map(esc).join(' | ')}${S.sampleType==='core'?' | Core results are for information or evaluation only and shall not be used for specification or acceptance purposes (D6927 4.1.7).':''}</div>${RE.sign('Tested by')}`;
 }
 function all(){ top(); const c = tables(); report(c); saveTab('Marshall'); }

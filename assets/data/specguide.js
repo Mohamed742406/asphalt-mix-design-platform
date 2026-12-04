@@ -14,8 +14,8 @@ window.ASPH_SPEC_GUIDE = {
     { img: 'assets/img/spec/marshall-2.png', cap: 'ASTM D6927-22 — Table 1: معاملات تصحيح الثبات حسب حجم العينة، والبند 8 (التقرير) وبداية 9 (الدقة)' },
     { img: 'assets/img/spec/marshall-3.png', cap: 'دليل MOT — Table 12: معايير تصميم مارشال (ضربات، ثبات أدنى، فراغات 4%، انسياب 2-4 مم، VMA أدنى حسب المقاس، DP) (PDF ص 100، مطبوعة 31)' },
     { img: 'assets/img/spec/marshall-6.png', cap: 'دليل MOT — Table 14: معاملات تصحيح الثبات لمارشال المعدل D5581 (قالب 6 بوصة) (PDF ص 103، مطبوعة 34)' },
-    { img: 'assets/img/spec/marshall-4.png', cap: 'دليل MOT — الملحق (أ): معادلات الحجوم — Gmb وGmm والفراغات الهوائية AV (PDF ص 63، مطبوعة 62)' },
-    { img: 'assets/img/spec/marshall-5.png', cap: 'دليل MOT — الملحق (أ): معادلات VMA وVFA والبيتومين الفعال Pbe وGse (PDF ص 64، مطبوعة 63)' },
+    { img: 'assets/img/spec/marshall-4.png', cap: 'دليل MOT — الملحق (أ): معادلات الحجوم — Gmb وGmm والفراغات الهوائية AV (PDF ص 132، مطبوعة 63)' },
+    { img: 'assets/img/spec/marshall-5.png', cap: 'دليل MOT — الملحق (أ): معادلات VMA وVFA والبيتومين الفعال Pbe (PDF ص 133، مطبوعة 64). Gse في PDF ص 131 (مطبوعة 62)' },
     { img: 'assets/img/spec/core-3.png', cap: 'ASTM D2726/D2726M-17 — البند 11 (حساب Gmb بطريقة SSD والكثافة ×997.0) والبند 12 (التقرير)' }
   ],
   Gmm: [

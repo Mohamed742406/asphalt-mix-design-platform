@@ -22,13 +22,13 @@ window.ASPH_MARSHALL = {
   absorptionMax: { pct: 2.0, src: 'D2726 11.4 (فوقها يلزم D1188 أو D6752)' },
   conv: { d6927: { mmPer001in: 0.25, src: 'D6927 8.1.6: Flow(0.01 in) = 4 × Flow(mm)' }, exact: { mmPer001in: 0.254, src: 'البوصة = 25.4 مم تعريفًا (المنصة الأصلية)' } },
   units: { kgPerLbf: 0.45359237, kgPerN: 1/9.80665, src: 'تعريف الرطل-قوة والنيوتن' },
-  report: { stabilityN: 'D6927 8.1.5 (أقرب 50 N)', gmb: 'D2726 12.1.1 / MOT ملحق أ: Gmb لـ0.001', pctGmm: 'MOT ملحق أ: %Gmm لـ0.01', vol: 'MOT ملحق أ: AV وVMA وVFA وPbe لـ0.1' },
-  eq: { // دليل MOT الملحق (أ) ص PDF 62-64 (مطبوعة 61-63)
+  report: { stabilityN: 'D6927 8.1.5 (أقرب 50 N)', gmb: 'D2726 12.1.1 / MOT ملحق أ: Gmb لـ0.001', pctGmm: 'MOT ملحق أ: %Gmm لـ0.01', vol: 'MOT ملحق أ: AV لـ0.01، VMA وVFA وPbe لـ0.1' },
+  eq: { // دليل MOT الملحق (أ) ص PDF 131-134 (مطبوعة 62-65): Gse ص 62، Gmb وGmm وAV ص 63، VMA وVFA وPbe ص 64، DP ص 65
     gmb: { t: 'Gmb = A / (B − C)', s: 'D2726 معادلة 1 / MOT ملحق أ' },
     pGmm: { t: '%Gmm = Gmb / Gmm × 100', s: 'MOT ملحق أ' }, av: { t: 'AV = 100 − %Gmm', s: 'MOT ملحق أ' },
     vma: { t: 'VMA = 100 − Gmb × Ps / Gsb', s: 'MOT ملحق أ' }, vfa: { t: 'VFA = 100 × (VMA − AV) / VMA', s: 'MOT ملحق أ' },
     gse: { t: 'Gse = Ps / (P/Gmm − Pb/Gb)، P = 100', s: 'MOT ملحق أ' },
-    pbe: { t: 'Pbe = Pb − (Gb × Ps) × (Gse − Gsb) / (Gsb × Gse)', s: 'MOT ملحق أ' },
+    pbe: { t: 'Pbe = Pb − (Gb × Ps) × (Gse − Gsb) / (Gsb × Gse)', s: 'MOT ملحق أ، ص PDF 133 (مطبوعة 64). تنبيه: المطبوع في الدليل (Gse − Gsb) / (Gsb − Gse) فيه مقام مختلف (خطأ مطبعي ظاهر لأن النسبة تساوي −1)، والمنصة تستخدم الصيغة المعتادة بالمقام Gsb × Gse' },
     dp: { t: 'DP = % المار من 0.075 مم / Pbe', s: 'MOT قائمة الرموز: DP نسبة الغبار إلى محتوى الرابط الفعال' },
     loss: { t: 'فقد الثبات % = 100 × (1 − ثبات المنقوع / ثبات القياسي)', s: 'معادلة المنصة الأصلية (ليست في D6927). الاحتفاظ % = 100 − الفقد' },
     corr: { t: 'الثبات المصحح = الثبات المقاس × معامل الارتباط', s: 'D6927 معادلة 1' }
