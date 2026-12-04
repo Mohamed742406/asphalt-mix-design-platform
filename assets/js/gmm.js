@@ -2,7 +2,7 @@
 (function(){
 const K = window.ASPH_D2041, g = id => document.getElementById(id);
 const row = () => ({ id:'', proc:'bowlWater', A:'', Asd:'', B:'', C:'', D:'', E:'', temp:'', kpa:'', vmin:'' });
-const blank = () => ({ project:'', sample:'', date:'', tester:'', nmas:'', mode:'portions', sec11:false, rows:[row()] });
+const blank = () => ({ project:'', sample:'', date:'', tester:'', nmas:'', gsb:'', gb:'', pb:'', mode:'portions', sec11:false, rows:[row()] });
 let S = blank();
 
 function calcRow(r){
@@ -42,6 +42,12 @@ function html(){
   <div class="section-card p-6 mb-6"><div class="a-grid" id="gm_top"></div></div>
   <div class="section-card p-6 mb-6"><div class="no-print flex gap-2 mb-2 flex-wrap"><button class="tb-btn" onclick="GMM.add()">+ تحديد</button></div>
    <div style="overflow-x:auto"><table class="a-tbl" id="gm_tbl"></table></div><div id="gm_msg"></div><div id="gm_res" class="a-grid" style="margin-top:8px"></div></div>
+  <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold mb-2">بيانات الإدخال والحسابات باستخدام متوسط Gmm</h3>
+   <div class="a-grid"><div><label>Gsb (الوزن النوعي الكلي للركام)</label><input type="number" step="any" value="${esc(S.gsb)}" oninput="GMM.set('gsb',this.value,true)"></div>
+    <div><label>Gb (الوزن النوعي للأسفلت)</label><input type="number" step="any" value="${esc(S.gb)}" oninput="GMM.set('gb',this.value,true)"></div>
+    <div><label>Pb (% أسفلت بوزن الخلطة)</label><input type="number" step="any" value="${esc(S.pb)}" oninput="GMM.set('pb',this.value,true)"></div></div>
+   <div id="gm_calc" class="a-grid" style="margin-top:8px"></div>
+   <div class="a-note">Gse = (100 − Pb) / (100/Gmm − Pb/Gb)، Pbe = Pb − Gb(100−Pb)(Gse−Gsb)/(Gsb·Gse): المصدر دليل MOT ملحق (أ) (نفس معادلات تبويب مارشال). Pba مشتقة منهما: Pba = 100·Gb·(Gse−Gsb)/(Gsb·Gse).</div></div>
   <div class="report-sheet" id="gm_rpt"></div>`;
 }
 function top(){
@@ -75,13 +81,22 @@ function report(c){
    <table class="a-tbl"><thead><tr><th>#</th><th>Procedure</th><th>A (g)</th><th>Gmm</th></tr></thead><tbody>${S.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${proc[r.proc]}</td><td>${esc(r.A)||'-'}</td><td>${c.rs[i].gmm!=null?c.rs[i].gmm.toFixed(K.report.dp):'-'}</td></tr>`).join('')}</tbody></table>
    <p><b>${c.finalLabel==='Gmm'||!c.finalLabel?'Gmm':(S.mode==='portions'?'Mass-weighted mean by A ('+K.portions.src+')':'Mean of tests (for information)')}: ${c.final!=null?c.final.toFixed(K.report.dp):'-'}</b></p>${RE.sign('Tested by')}`;
 }
-function all(){ top(); const c = table(); report(c); saveTab('Gmm'); }
+function gcalc(c){ const el = g('gm_calc'); if (!el) return; const Gmm=c.final, Gsb=num(S.gsb), Gb=num(S.gb), Pb=num(S.pb); let gse=null,pba=null,pbe=null;
+  if (Gmm!=null&&Gb!=null&&Pb!=null){ const d=100/Gmm-Pb/Gb; if (d>0) gse=(100-Pb)/d; }
+  if (gse!=null&&Gsb!=null&&Gb!=null){ pba=100*Gb*(gse-Gsb)/(Gsb*gse); pbe=Pb-Gb*(100-Pb)*(gse-Gsb)/(Gsb*gse); }
+  const f=(v,d)=>v==null?'-':v.toFixed(d); el.innerHTML=[['Gmm (المتوسط)',f(Gmm,3)],['Gse',f(gse,3)],['Pba %',f(pba,2)],['Pbe %',f(pbe,2)]].map(([a,b])=>`<div style="background:#16233b;border-radius:8px;padding:8px"><div class="a-note">${a}</div><div style="font-weight:800;font-size:1.2rem">${b}</div></div>`).join(''); }
+function all(){ top(); const c = table(); gcalc(c); report(c); saveTab('Gmm'); }
 function mount(){ g('sectionGmm').innerHTML = html(); all(); }
+window.GMM_DATA = () => ({ S, K, c: calcAll(), num });
+window.GMM_FINAL = () => calcAll().final;
 window.GMM = {
   set(k,v,re){ S[k]=v; if (re) all(); else { report(calcAll()); saveTab('Gmm'); } },
   add(){ S.rows.push(row()); all(); }, del(i){ if (S.rows.length>1) S.rows.splice(i,1); all(); },
   row(i,k,v,re){ S.rows[i][k]=v; all(); }
 };
+/* سحب قراءات قياس Gmm الخام (طريقة الإناء في الماء) لتبويب التصميم */
+window.GMM_PULL = () => S.rows.filter(r=>r.proc==='bowlWater'&&(r.A||r.B||r.C)).map(r=>({a:r.A,b:r.B,c:r.C}));
+window.GMM_PB = () => num(S.pb);
 TAB_HOOKS.Gmm = {
   onShow(){ if (!g('gm_tbl')) mount(); }, getState(){ return JSON.parse(JSON.stringify(S)); },
   setState(s){ S = Object.assign(blank(), s); mount(); }, reset(){ S = blank(); mount(); },

@@ -1,7 +1,7 @@
 /* تبويب تصميم الخلطة (JMF): اختيار نوع التدرج من البروفايل، دمج الركام، حدود JMF = قيمة التصميم ± التسامح */
 (function(){
 const g = id => document.getElementById(id);
-const blank = () => ({ project:'', sample:'', date:'', tester:'', gradingKey:'', tolCol:'a', pb:'', stock:[], jmf:{}, manual:{}, extra:[] });
+const blank = () => ({ project:'', sample:'', date:'', tester:'', gradingKey:'', tolCol:'a', pb:'', stock:[], jmf:{}, manual:{}, extra:[], gsb:'', gb:'', tvaPct:'', obc:'', pbTol:'', trials:[] });
 let S = blank();
 const key = v => { const x = parseFloat(v); return isNaN(x) ? null : String(x); };
 
@@ -20,8 +20,9 @@ loadLib();
 
 function gradingOptions(){
   const p = getProfile(), o = [];
-  if (p.gradings) Object.entries(p.gradings.items).forEach(([k,v]) => o.push({ k:'g:'+k, label:v.nameAr+' ('+v.nmsMm+' مم)', kind:(p.jmfTolerance?'mot':'grad'), layer:k.startsWith('base')?'base':'surface' }));
+  if (p.gradings) Object.entries(p.gradings.items).forEach(([k,v]) => o.push({ k:'g:'+k, label:v.nameAr+(v.nmsMm?' ('+v.nmsMm+' مم)':''), kind:(p.jmfTolerance?'mot':'grad'), layer:k.startsWith('base')?'base':'surface' }));
   if (p.projects) Object.entries(p.projects).forEach(([k,v]) => o.push({ k:'p:'+k, label:v.nameAr, kind:'taif' }));
+  if (p.projects && window.ASPH_PROFILES && ASPH_PROFILES.mot && ASPH_PROFILES.mot.gradings) Object.entries(ASPH_PROFILES.mot.gradings.items).forEach(([k,v]) => o.push({ k:'x:'+k, label:v.nameAr+' ('+v.nmsMm+' مم) — جدول 13 دليل وزارة النقل', kind:'xmot', layer:k.startsWith('base')?'base':'surface' }));
   LIB.tables.forEach(t => o.push({ k:'t:'+t.id, label:t.name+' (مخصص)', kind:'utable' }));
   o.push({ k:'custom', label:'حدود يدخلها المستخدم (بدون مصدر)', kind:'custom' });
   return o;
@@ -30,6 +31,7 @@ function current(){ const o = gradingOptions(); return o.find(x => x.k === S.gra
 function specRows(){
   const p = getProfile(), c = current(); if (!c) return { rows:[], src:'' };
   if (c.kind === 'mot' || c.kind === 'grad') { const it = p.gradings.items[c.k.slice(2)]; return { rows: it.rows.map(r => ({ sieve:r.sieve, spec:r.spec })), src: it.src || p.gradings.src, asph: it.asphaltPct || null, name: it.nameAr }; }
+  if (c.kind === 'xmot') { const mg = ASPH_PROFILES.mot.gradings, it = mg.items[c.k.slice(2)]; return { rows: it.rows.map(r => ({ sieve:r.sieve, spec:r.spec })), src: 'دليل وزارة النقل السعودية 2020: ' + (it.src || mg.src), asph: it.asphaltPct || null, name: it.nameAr }; }
   if (c.kind === 'taif') { const pr = p.projects[c.k.slice(2)]; return { rows: pr.gradation.map(r => ({ sieve:r.sieve, spec:r.spec, printed:r.jmfLimits, jmfSrc:r.jmf, tol:r.tol })), src: pr.src, name: pr.nameAr, note: pr.qualityNote }; }
   if (c.kind === 'utable') { const t = findTbl(c.k.slice(2)); if (!t) return { rows:[], src:'', name:'-' }; return { rows: t.rows.map(r => ({ sieve:r.sieve, spec:[num(r.lo), num(r.hi)] })), src:'جدول تدرج مخصص بإدخال المستخدم (بدون مصدر خارجي)', name:t.name }; }
   return { rows:[], src:'مدخل مستخدم بدون مصدر', name:'مخصص' };
@@ -37,7 +39,7 @@ function specRows(){
 function tolFor(sieve){ // تسامح JMF لكل منخل: من جدول 21 فقط عند اختيار تدرج الدليل
   const p = getProfile(), c = current(); const k = key(sieve);
   if (c && c.kind === 'mot' && p.jmfTolerance) { const t = p.jmfTolerance[c.layer].sieves[k]; return t ? t[S.tolCol] : null; }
-  if (c && c.kind === 'custom') { const v = S.manual[k]; return v && v.tol !== '' && v.tol != null ? num(v.tol) : null; }
+  if (c && c.kind !== 'mot') { const v = S.manual[k]; return v && v.tol !== '' && v.tol != null ? num(v.tol) : null; }
   return null;
 }
 function universe(){
@@ -60,16 +62,22 @@ function specFor(r){
 function html(){
   return tabBar('Design','تصميم الخلطة (JMF) — حفظ / استيراد') + `
   <div class="section-card p-6 mb-6"><h2 class="text-2xl font-bold text-gray-800">تصميم الخلطة — Job Mix Formula (التدرج المجمّع وحدود JMF)</h2>
-   <p class="text-gray-600">اختر نوع التدرج من البروفايل النشط. حدود JMF = قيمة التصميم ± التسامح (دليل وزارة النقل، جدول 21). ولا حدود JMF أخرى مطبوعة في الدليل.</p></div>
+   <p class="text-gray-600">اختر حدود التدرج من البروفايل النشط. حدود JMF = قيمة التصميم ± التسامح (دليل وزارة النقل، جدول 21). ولا حدود JMF أخرى مطبوعة في الدليل.</p></div>
   <div class="section-card p-6 mb-6"><div class="a-grid" id="ds_top"></div></div>
   <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold mb-2">مكتبة الخامات والجداول المخصصة</h3>
    <p class="text-gray-600 mb-2">الخامات تُحفظ بمنخلياتها محليًا وتتزامن مع حساب المعمل. اسحب خامة للخلطة فتتملى منخلياتها ويكتب المستخدم نسبة الخلط فقط. الجداول المخصصة تظهر في قائمة نوع التدرج ويقارن بها المجمع مثل جداول المواصفة.</p>
    <div id="ds_lib"></div></div>
+  <div class="section-card p-6 mb-6 no-print"><h3 class="text-lg font-bold mb-2">التصميمات المحفوظة</h3>
+   <p class="text-gray-600 mb-2">احفظ التصميم الحالي باسم (التدرج والخلطات وOBC معًا) واسترجعه أو احذفه لاحقًا. يُحفظ محليًا على هذا الجهاز ويُرفع مع المزامنة ضمن حالة التبويب.</p>
+   <div id="ds_saved"></div></div>
   <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold mb-2">الركام ونسب الخلط</h3>
-   <div class="no-print flex gap-2 mb-2 flex-wrap"><button class="tb-btn" onclick="DESIGN.addStock()">+ ركام</button><button class="tb-btn" onclick="DESIGN.addSieve()">+ منخل إضافي</button></div>
+   <div class="no-print flex gap-2 mb-2 flex-wrap"><button class="tb-btn" onclick="DESIGN.addStock()">+ ركام</button><button class="tb-btn" onclick="DESIGN.addSieve()">+ منخل إضافي</button><button class="tb-btn" onclick="DESIGN.pullC136()">سحب من تبويب التحليل المنخلي (C136)</button></div>
    <div id="ds_msg"></div><div style="overflow-x:auto"><table class="a-tbl" id="ds_tbl"></table></div>
    <div style="height:300px;margin-top:10px"><canvas id="ds_ch"></canvas></div></div>
-  <div class="report-sheet" id="ds_rpt"></div>`;
+  <div class="section-card p-6 mb-6" id="ds_trials_box"></div>
+  <div class="report-sheet" id="ds_rpt"></div>
+  <div class="report-sheet" id="ds_rpt2" style="break-before:page"></div>
+  <div class="report-sheet" id="ds_rpt3" style="break-before:page"></div>`;
 }
 function top(){
   const o = gradingOptions(), c = current(), p = getProfile();
@@ -77,14 +85,15 @@ function top(){
    <div><label>المشروع</label><input value="${esc(S.project)}" oninput="DESIGN.set('project',this.value)"></div>
    <div><label>رقم الخلطة</label><input value="${esc(S.sample)}" oninput="DESIGN.set('sample',this.value)"></div>
    <div><label>التاريخ</label><input type="date" value="${esc(S.date)}" oninput="DESIGN.set('date',this.value)"></div>
-   <div><label>نوع التدرج (${esc(p.nameAr)})</label><select onchange="DESIGN.set('gradingKey',this.value,true)"><option value="">اختر...</option>${o.map(x=>`<option value="${x.k}"${S.gradingKey===x.k?' selected':''}>${x.label}</option>`).join('')}</select></div>
-   ${c && c.kind==='mot' ? `<div><label>عمود التسامح (جدول 21)</label><select onchange="DESIGN.set('tolCol',this.value,true)"><option value="a"${S.tolCol==='a'?' selected':''}>a: نتائج JMF والقبول</option><option value="b"${S.tolCol==='b'?' selected':''}>b: كما بُني (التسليم النهائي)</option></select></div>
-   <div><label>Pb المصمم % <span class="a-src">±${p.jmfTolerance[c.layer].pb[S.tolCol]} (جدول 21)</span></label><input type="number" step="any" value="${esc(S.pb)}" oninput="DESIGN.set('pb',this.value)"></div>` : ''}`;
+   <div><label>حدود التدرج (${esc(p.nameAr)})</label><select onchange="DESIGN.set('gradingKey',this.value,true)"><option value="">اختر...</option>${o.map(x=>`<option value="${x.k}"${S.gradingKey===x.k?' selected':''}>${x.label}</option>`).join('')}</select></div>
+   ${c && c.kind==='mot' ? `<div><label>عمود التسامح (${p.jmfTolerance.colLabels?'جدول 8-5-1':'جدول 21'})</label><select onchange="DESIGN.set('tolCol',this.value,true)"><option value="a"${S.tolCol==='a'?' selected':''}>${p.jmfTolerance.colLabels?p.jmfTolerance.colLabels.a:'a: نتائج JMF والقبول'}</option><option value="b"${S.tolCol==='b'?' selected':''}>${p.jmfTolerance.colLabels?p.jmfTolerance.colLabels.b:'b: كما بُني (التسليم النهائي)'}</option></select></div>
+   <div><label>Pb المصمم % <span class="a-src">±${p.jmfTolerance[c.layer].pb[S.tolCol]} (${p.jmfTolerance.colLabels?'جدول 8-5-1':'جدول 21'})</span></label><input type="number" step="any" value="${esc(S.pb)}" oninput="DESIGN.set('pb',this.value)"></div>` : ''}
+   ${c && c.kind!=='mot' ? `<div><label>Pb المصمم % (JMF)</label><input type="number" step="any" value="${esc(S.pb)}" onchange="DESIGN.set('pb',this.value,true)"></div><div><label>تسامح Pb ± (يدخله المستخدم)</label><input type="number" step="any" value="${esc(S.pbTol)}" onchange="DESIGN.set('pbTol',this.value,true)"></div>${num(S.pb)!=null&&num(S.pbTol)!=null?`<div class="calc" style="padding:6px;border-radius:8px"><div class="a-note">حدود Pb للـ JMF</div><b>${(num(S.pb)-num(S.pbTol)).toFixed(2)} - ${(num(S.pb)+num(S.pbTol)).toFixed(2)}</b></div>`:''}` : ''}`;
 }
 function table(){
-  const c = current(), rows = universe(), mot = c && c.kind==='mot', taif = c && c.kind==='taif', cust = c && c.kind==='custom';
+  const c = current(), rows = universe(), mot = c && c.kind==='mot', taif = c && c.kind==='taif', cust = c && c.kind==='custom', usr = c && c.kind!=='mot';
   const head = `<thead><tr><th>المنخل (مم)</th>${S.stock.map((s,i)=>`<th><input value="${esc(s.name)}" onchange="DESIGN.stk(${i},'name',this.value)" style="min-width:90px"><br><span class="a-note">% في الخلطة</span><input type="number" step="any" value="${esc(s.pct)}" onchange="DESIGN.stk(${i},'pct',this.value)" style="min-width:60px"><button class="tb-btn warn no-print" onclick="DESIGN.delStock(${i})">×</button></th>`).join('')}
-    <th>% مار مجمّع</th><th>JMF (قيمة التصميم)</th>${mot||cust?'<th>التسامح ±</th><th>حد JMF أدنى</th><th>حد JMF أقصى</th>':''}${taif?'<th>حد JMF كما هو مطبوع</th>':''}<th>أدنى المواصفة</th><th>أقصى المواصفة</th><th>المطابقة</th></tr></thead>`;
+    <th>% مار مجمّع</th><th>صيغة الخلطة JMF (قيمة التصميم)</th>${mot||usr?'<th>التسامح ±</th><th>حد JMF أدنى</th><th>حد JMF أقصى</th>':''}${taif?'<th>حد JMF كما هو مطبوع</th>':''}<th>أدنى المواصفة</th><th>أقصى المواصفة</th><th>المطابقة</th></tr></thead>`;
   const body = rows.map(r => { const k = r.k, sp = specFor(r);
     const comb = combined(k), jm = (S.jmf[k] != null && S.jmf[k] !== '') ? num(S.jmf[k]) : null;
     const tol = tolFor(k);
@@ -94,12 +103,12 @@ function table(){
     return `<tr><td>${esc(r.sieve)}</td>${S.stock.map((s,i)=>`<td><input type="number" step="any" value="${esc((s.pass||{})[k])}" onchange="DESIGN.pass(${i},'${k}',this.value)"></td>`).join('')}
      <td class="calc">${comb!=null?comb.toFixed(1):'-'}</td><td><input type="number" step="any" value="${esc(S.jmf[k])}" onchange="DESIGN.jmf('${k}',this.value)" placeholder="${comb!=null?comb.toFixed(1):''}"></td>
      ${mot?`<td class="calc">${tol!=null?tol:'-'}</td><td class="calc">${jl?jl[0].toFixed(1):'-'}</td><td class="calc">${jl?Math.min(100,jl[1]).toFixed(1):'-'}</td>`:''}
-     ${cust?`<td><input type="number" step="any" value="${esc((S.manual[k]||{}).tol)}" onchange="DESIGN.man('${k}','tol',this.value)"></td><td class="calc">${jl?jl[0].toFixed(1):'-'}</td><td class="calc">${jl?Math.min(100,jl[1]).toFixed(1):'-'}</td>`:''}
+     ${usr?`<td><input type="number" step="any" value="${esc((S.manual[k]||{}).tol)}" onchange="DESIGN.man('${k}','tol',this.value)"></td><td class="calc">${jl?jl[0].toFixed(1):'-'}</td><td class="calc">${jl?Math.min(100,jl[1]).toFixed(1):'-'}</td>`:''}
      ${taif?`<td class="calc">${r.printed?r.printed[0]+' - '+r.printed[1]:'-'}</td>`:''}
      ${cust?`<td><input type="number" step="any" value="${esc((S.manual[k]||{}).lo)}" onchange="DESIGN.man('${k}','lo',this.value)"></td><td><input type="number" step="any" value="${esc((S.manual[k]||{}).hi)}" onchange="DESIGN.man('${k}','hi',this.value)"></td>`
         :`<td class="calc">${sp&&sp.lo!=null?sp.lo:'-'}</td><td class="calc">${sp&&sp.hi!=null?sp.hi:'-'}</td>`}
      <td class="calc">${ok}</td></tr>`; }).join('');
-  g('ds_tbl').innerHTML = head + `<tbody>${body || '<tr><td colspan="12" class="a-note">اختر نوع التدرج وأضف الركام.</td></tr>'}</tbody>`;
+  g('ds_tbl').innerHTML = head + `<tbody>${body || '<tr><td colspan="12" class="a-note">اختر حدود التدرج وأضف الركام.</td></tr>'}</tbody>`;
 }
 function messages(){
   const c = current(), sr = specRows(), m = [];
@@ -117,18 +126,19 @@ function draw(){
   const rows = universe(), pts=[], lo=[], hi=[];
   rows.forEach(r => { const x = parseFloat(r.k), cm = combined(r.k), sp = specFor(r);
     if (cm!=null) pts.push({x,y:cm}); if (sp&&sp.lo!=null) lo.push({x,y:sp.lo}); if (sp&&sp.hi!=null) hi.push({x,y:sp.hi}); });
-  chart = new Chart(cv,{type:'line',data:{datasets:[{label:'% مار مجمّع',data:pts,borderColor:'#2f4b75'},{label:'أدنى المواصفة',data:lo,borderColor:'#c0392b',borderDash:[5,4]},{label:'أقصى المواصفة',data:hi,borderColor:'#c0392b',borderDash:[5,4]}]},
-    options:{animation:false,maintainAspectRatio:false,parsing:false,scales:{x:{type:'logarithmic',title:{display:true,text:'فتحة المنخل (مم)'},afterBuildTicks:ax=>{ax.ticks=rows.map(r=>({value:parseFloat(r.k)}));},ticks:{autoSkip:false,font:{size:9}}},y:{min:0,max:100}}}});
+  chart = new Chart(cv,{type:'line',data:{datasets:[{label:T('% مار مجمّع'),data:pts,borderColor:'#2f4b75'},{label:T('أدنى المواصفة'),data:lo,borderColor:'#c0392b',borderDash:[5,4]},{label:T('أقصى المواصفة'),data:hi,borderColor:'#c0392b',borderDash:[5,4]}]},
+    options:{animation:false,maintainAspectRatio:false,parsing:false,scales:{x:{type:'logarithmic',title:{display:true,text:T('فتحة المنخل (مم)')},afterBuildTicks:ax=>{ax.ticks=rows.map(r=>({value:parseFloat(r.k)}));},ticks:{autoSkip:false,font:{size:9}}},y:{min:0,max:100}}}});
 }
 function report(){
   const p = getProfile(), c = current(), sr = specRows(); if (!g('ds_rpt')) return;
   const mot = c && c.kind==='mot';
+  const hasJ = universe().some(r => S.jmf[r.k]!=null && S.jmf[r.k]!=='');
   const rows = universe().map(r => { const comb = combined(r.k), sp = specFor(r), jm = (S.jmf[r.k]!=null&&S.jmf[r.k]!=='')?num(S.jmf[r.k]):null, tol = tolFor(r.k);
-    return `<tr><td>${esc(r.sieve)}</td><td>${comb!=null?comb.toFixed(1):'-'}</td><td>${jm!=null?jm:'-'}</td><td>${tol!=null?tol:'-'}</td><td>${jm!=null&&tol!=null?(jm-tol).toFixed(1)+' - '+Math.min(100,jm+tol).toFixed(1):'-'}</td><td>${sp&&sp.lo!=null?sp.lo:'-'}</td><td>${sp&&sp.hi!=null?sp.hi:'-'}</td></tr>`; }).join('');
+    return `<tr><td>${esc(r.sieve)}</td><td>${comb!=null?comb.toFixed(1):'-'}</td>${hasJ?`<td>${jm!=null?jm:'-'}</td><td>${tol!=null?tol:'-'}</td><td>${jm!=null&&tol!=null?(jm-tol).toFixed(1)+' - '+Math.min(100,jm+tol).toFixed(1):'-'}</td>`:''}<td>${sp&&sp.lo!=null?sp.lo:'-'}</td><td>${sp&&sp.hi!=null?sp.hi:'-'}</td></tr>`; }).join('');
   g('ds_rpt').innerHTML = `<h2>Mix Design Report — ${esc(S.sample)||'-'}</h2>
-   ${RE.trio('Marshall — combined gradation and JMF limits', esc(RE.gradingSrc(c) + RE.gradingAsph(c)) + (mot?' | Table 21 PDF p. 119 (printed p. 50), column '+S.tolCol:''))}
-   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Grading type: ${esc(RE.gradingLabel(c))}</div><div>Date: ${esc(S.date)||'-'}</div>${mot&&S.pb!==''?`<div>Design Pb: ${esc(S.pb)}% (±${p.jmfTolerance[c.layer].pb[S.tolCol]})</div>`:''}</div>
-   <table class="a-tbl"><thead><tr><th>Sieve (mm)</th><th>Combined % passing</th><th>JMF</th><th>±</th><th>JMF limits</th><th>Spec. min</th><th>Spec. max</th></tr></thead><tbody>${rows}</tbody></table>
+   ${RE.trio('Marshall — combined gradation and JMF limits', esc(RE.gradingSrc(c) + RE.gradingAsph(c)) + (mot?(p.jmfTolerance.srcLabel?' | '+p.jmfTolerance.srcLabel+', column '+(S.tolCol==='b'?'II':'I'):' | Table 21 PDF p. 119 (printed p. 50), column '+S.tolCol):''))}
+   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Grading type: ${esc(RE.gradingLabel(c))}</div><div>Date: ${esc(S.date)||'-'}</div>${mot&&S.pb!==''?`<div>Design Pb: ${esc(S.pb)}% (±${p.jmfTolerance[c.layer].pb[S.tolCol]})</div>`:(c&&!mot&&S.pb!==''?`<div>Design Pb: ${esc(S.pb)}%${S.pbTol!==''?' (±'+esc(S.pbTol)+', user input)':''}</div>`:'')}</div>
+   <table class="a-tbl"><thead><tr><th>Sieve (mm)</th><th>Combined % passing</th>${hasJ?'<th>JMF</th><th>±</th><th>JMF limits</th>':''}<th>Spec. min</th><th>Spec. max</th></tr></thead><tbody>${rows}</tbody></table>
    ${RE.sign('Designed by')}`;
 }
 function libRender(){
@@ -151,9 +161,196 @@ function libRender(){
     <div style="align-self:end"><button class="tb-btn" onclick="DESIGN.tblAddSieve('${t.id}')">+ منخل</button> <button class="tb-btn warn" onclick="DESIGN.tblDel('${t.id}')">حذف الجدول</button></div></div>
     <table class="a-tbl" style="max-width:620px"><thead><tr><th>المنخل (مم)</th><th>أدنى % مار</th><th>أقصى % مار</th><th></th></tr></thead><tbody>${t.rows.map((r,i)=>`<tr><td class="calc">${esc(r.sieve)}</td><td><input type="number" step="any" value="${esc(r.lo)}" onchange="DESIGN.tblSet('${t.id}',${i},'lo',this.value)"></td><td><input type="number" step="any" value="${esc(r.hi)}" onchange="DESIGN.tblSet('${t.id}',${i},'hi',this.value)"></td><td><button class="tb-btn warn" onclick="DESIGN.tblDelSieve('${t.id}',${i})">×</button></td></tr>`).join('')||'<tr><td colspan="4" class="a-note">لا مناخل بعد — أضف منخلًا واكتب حدّيه.</td></tr>'}</tbody></table></details>`).join('')}`;
 }
-function all(){ libRender(); top(); table(); messages(); draw(); report(); saveTab('Design'); }
+
+/* ---- العينات التجريبية بنسب AC% متعددة + منحنيات مارشال + OBC (من القديم؛ المعادلات بمصادرها، بدون حدود قبول بلا مصدر) ---- */
+const EQ = window.ASPH_MARSHALL && window.ASPH_MARSHALL.eq, D41 = window.ASPH_D2041;
+const newTrial = () => ({ pb:'', stab:'', flow:'', gmm:[{a:'',b:'',c:''},{a:'',b:'',c:''}], gmb:[{a:'',b:'',c:''},{a:'',b:'',c:''},{a:'',b:'',c:''}] });
+const avgOf = a => { const v = a.filter(x=>x!=null&&isFinite(x)); return v.length ? v.reduce((p,q)=>p+q,0)/v.length : null; };
+
+function niceStep(r){ const e=Math.pow(10,Math.floor(Math.log10(r))), m=r/e; return (m<=1.5?1:m<=3?2:m<=7?5:10)*e; }
+function gSvg(pts,key,col,dec,guide,ylab){
+  const W=320,H=215,L=50,R=14,T0=12,B=36, d=pts.filter(q=>q[key]!=null&&isFinite(q[key]));
+  let h=`<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block;max-width:100%"><rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+  if (!d.length) return h+`<rect x="${L}" y="${T0}" width="${W-L-R}" height="${H-T0-B}" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>`;
+  const xs=d.map(q=>q.pb), ys=d.map(q=>q[key]);
+  let x0=Math.floor(Math.min(...xs)*2)/2, x1=Math.ceil(Math.max(...xs)*2)/2; if (x1<=x0) x1=x0+0.5;
+  let y0=Math.min(...ys), y1=Math.max(...ys); if (y1-y0<1e-9){ y0-=0.5; y1+=0.5; }
+  const st=niceStep((y1-y0)*1.2/5); y0=Math.floor((y0-(y1-y0)*0.08)/st)*st; y1=Math.ceil((y1+(y1-y0)*0.08)/st)*st;
+  const X=v=>L+(v-x0)/(x1-x0)*(W-L-R), Y=v=>T0+(1-(v-y0)/(y1-y0))*(H-T0-B), yd=st<1?(st<0.1?3:2):0;
+  for (let v=x0; v<=x1+1e-9; v+=0.1){ const maj=Math.abs(v*2-Math.round(v*2))<1e-6; h+=`<line x1="${X(v).toFixed(1)}" y1="${T0}" x2="${X(v).toFixed(1)}" y2="${H-B}" stroke="${maj?'#8a8a8a':'#d6d6d6'}" stroke-width="${maj?.7:.4}"/>`; if (maj) h+=`<text x="${X(v).toFixed(1)}" y="${H-B+13}" font-size="10" fill="#000" text-anchor="middle">${v.toFixed(1)}</text>`; }
+  for (let v=y0; v<=y1+st*1e-6; v+=st/2){ const maj=Math.abs(v/st-Math.round(v/st))<1e-6; h+=`<line x1="${L}" y1="${Y(v).toFixed(1)}" x2="${W-R}" y2="${Y(v).toFixed(1)}" stroke="${maj?'#8a8a8a':'#d6d6d6'}" stroke-width="${maj?.7:.4}"/>`; if (maj) h+=`<text x="${L-4}" y="${(Y(v)+3.5).toFixed(1)}" font-size="10" fill="#000" text-anchor="end">${v.toFixed(Math.max(yd,dec>yd&&st<1?dec:yd))}</text>`; }
+  h+=`<rect x="${L}" y="${T0}" width="${W-L-R}" height="${H-T0-B}" fill="none" stroke="#000" stroke-width="1.3"/>`;
+  if (guide && guide.x!=null && guide.x>=x0 && guide.x<=x1) { h+=`<line x1="${X(guide.x).toFixed(1)}" y1="${T0}" x2="${X(guide.x).toFixed(1)}" y2="${H-B}" stroke="#c40000" stroke-width="1.2" stroke-dasharray="5 3"/>`;
+    if (guide.y!=null && guide.y>=y0 && guide.y<=y1) h+=`<line x1="${L}" y1="${Y(guide.y).toFixed(1)}" x2="${X(guide.x).toFixed(1)}" y2="${Y(guide.y).toFixed(1)}" stroke="#c40000" stroke-width="1.2" stroke-dasharray="5 3"/>`;
+    h+=`<text x="${(X(guide.x)+3).toFixed(1)}" y="${T0+10}" font-size="9" font-weight="700" fill="#c40000">${guide.lab||'OAC'} ${guide.x.toFixed(2)}</text>`; }
+  h+=`<polyline fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" points="${d.map(q=>X(q.pb).toFixed(1)+','+Y(q[key]).toFixed(1)).join(' ')}"/>`+d.map(q=>`<circle cx="${X(q.pb).toFixed(1)}" cy="${Y(q[key]).toFixed(1)}" r="3.6" fill="#000"/>`).join('');
+  h+=`<text x="${((L+W-R)/2)}" y="${H-5}" font-size="10.5" font-weight="700" fill="#000" text-anchor="middle">Asphalt Content, %</text>`;
+  if (ylab) h+=`<text transform="translate(11 ${(T0+H-B)/2}) rotate(-90)" font-size="10" font-weight="700" fill="#000" text-anchor="middle">${ylab}</text>`;
+  return h+`</svg>`;
+}
+function graphReport(){
+  const el=g('ds_rpt2'); if (!el) return; const pts=trialPoints();
+  const defs=[['Bulk Specific Gravity, Gmb','gmb','#000',3,'Gmb'],['Voids in Mineral Aggregate, VMA %','vma','#000',2,'VMA, %'],['Air Voids, Va %','va','#000',2,'Va, %'],['Voids Filled with Asphalt, VFA %','vfa','#000',1,'VFA, %'],['Marshall Stability (kg)','stab','#000',0,'Stability, kg'],['Flow (mm)','flow','#000',2,'Flow, mm']];
+  const oc=oacCalc(pts); const cell=([t,k,c,dec,yl])=>{ const d=pts.filter(q=>q[k]!=null&&isFinite(q[k]));
+    return `<div class="gr-cell"><div class="gr-t">${t}</div><table class="a-tbl gr-tb"><tbody><tr><th>AC %</th>${d.map(q=>`<td>${f2(q.pb,2)}</td>`).join('')}</tr><tr><th>Value</th>${d.map(q=>`<td>${f2(q[k],dec)}</td>`).join('')}</tr></tbody></table>${gSvg(pts,k,c,dec,oc.oac!=null?{x:oc.oac,y:interp(pts,k,oc.oac),lab:'OAC'}:null,yl)}</div>`; };
+  const tv=num(S.tvaPct), pbD=peakPb(pts,'gmb'), pbS=peakPb(pts,'stab'), pbV=tv!=null?targetPb(pts,'va',tv):null;
+  const av=[pbD,pbS,pbV].filter(v=>v!=null); const avg=av.length===3?av.reduce((a,b)=>a+b,0)/3:null;
+  el.innerHTML=`<h2>Marshall Mix Design Graphs</h2>
+   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Sample: ${esc(S.sample)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div></div>
+   <div class="gr-grid">${defs.map(cell).join('')}</div>
+   <div class="gr-rec"><b>Recommended Asphalt % of Mix from Inspection of Curves</b>
+    <table class="a-tbl"><tbody><tr><td>Maximum density (Gmb peak)</td><td>${f2(pbD)}</td></tr><tr><td>Maximum stability</td><td>${f2(pbS)}</td></tr><tr><td>Va at target ${tv!=null?esc(S.tvaPct)+'%':'(not entered)'}</td><td>${f2(pbV)}</td></tr><tr><td><b>Average of the three</b></td><td><b>${f2(avg)}</b></td></tr></tbody></table></div>
+   ${RE.sign('Designed by')}`;
+}
+
+function oacCalc(pts){ const tv=num(S.tvaPct), pbD=peakPb(pts,'gmb'), pbS=peakPb(pts,'stab'), pbV=tv!=null?targetPb(pts,'va',tv):null;
+  const av=[pbD,pbS,pbV].filter(v=>v!=null), avg=av.length===3?av.reduce((a,b)=>a+b,0)/3:null, man=num(S.obc);
+  const oac = man!=null ? man : avg; return { oac, src: man!=null ? 'selected by the user' : (avg!=null ? 'average of max density, max stability and target Va' : ''), pbD, pbS, pbV, avg }; }
+function oacReport(){
+  const el=g('ds_rpt3'); if (!el) return; const pts=trialPoints(), o=oacCalc(pts), gm=o.oac!=null?interp(pts,'gmm',o.oac):null;
+  const d=pts.filter(q=>q.gmm!=null&&isFinite(q.gmm));
+  el.innerHTML=`<h2>Calibration Chart: Maximum Specific Gravity (Gmm) vs Asphalt Content</h2>
+   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Sample: ${esc(S.sample)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div></div>
+   <div class="gr-oac"><table class="a-tbl gr-oact"><thead><tr><th>AC %</th><th>Gmm</th></tr></thead><tbody>${d.map(q=>`<tr><td>${f2(q.pb,2)}</td><td>${f2(q.gmm,3)}</td></tr>`).join('')||'<tr><td>-</td><td>-</td></tr>'}</tbody></table>
+   <table class="a-tbl gr-oact"><tbody><tr><th>OAC %</th><td><b>${f2(o.oac)}</b></td></tr><tr><th>Gmm at OAC</th><td><b>${f2(gm,3)}</b></td></tr></tbody></table>
+   <div class="a-src">${o.src?'OAC: '+o.src+'.':'OAC: not available (enter data or select a value).'}</div></div>
+   <div style="max-width:560px;margin:10px auto">${gSvg(pts,'gmm','#000',3,{x:o.oac,y:gm,lab:'OAC'},'Gmm')}</div>
+   ${RE.sign('Designed by')}`;
+}
+function trialCalc(t){
+  const gmmI = t.gmm.map(r => { const A=num(r.a),B=num(r.b),C=num(r.c); if (A==null||B==null||C==null) return null; const d = A-(C-B); return d>0 ? A/d : null; });
+  const gmbI = t.gmb.map(r => { const A=num(r.a),B=num(r.b),C=num(r.c); if (A==null||B==null||C==null) return null; return B-C>0 ? A/(B-C) : null; });
+  const gmm = avgOf(gmmI), gmb = avgOf(gmbI), pb = num(t.pb), Gsb = num(S.gsb), Gb = num(S.gb), o = { gmmI, gmbI, gmm, gmb, pb };
+  if (gmm!=null) o.gmm = gmm;
+  if (gmm!=null && gmb!=null) o.va = 100 * (gmm - gmb) / gmm;
+  if (gmb!=null) o.uw = gmb * 1000;
+  if (gmb!=null && pb!=null && Gsb!=null) { o.vma = 100 - gmb*(100-pb)/Gsb; if (o.va!=null && o.vma) o.vfa = 100*(o.vma-o.va)/o.vma; }
+  if (pb!=null && gmm!=null && Gb!=null) { const den = 100/gmm - pb/Gb; if (den>0) o.gse = (100-pb)/den; }
+  if (o.gse!=null && Gsb!=null) o.pbe = pb - (Gb*(100-pb))*(o.gse-Gsb)/(Gsb*o.gse);
+  o.stab = num(t.stab); o.flow = num(t.flow); return o;
+}
+function trialPoints(){ return S.trials.map(trialCalc).filter(o=>o.pb!=null).sort((a,b)=>a.pb-b.pb); }
+function interp(pts, key, x){ const p = pts.filter(q=>q[key]!=null&&isFinite(q[key]));
+  for (let i=0;i<p.length-1;i++){ const a=p[i], b=p[i+1]; if (a.pb!==b.pb && x>=Math.min(a.pb,b.pb) && x<=Math.max(a.pb,b.pb)) return a[key] + (x-a.pb)/(b.pb-a.pb)*(b[key]-a[key]); } return null; }
+function peakPb(pts, key){ const p = pts.filter(q=>q[key]!=null&&isFinite(q[key])); if (!p.length) return null; let m=0; p.forEach((q,i)=>{ if (q[key]>p[m][key]) m=i; });
+  if (m===0||m===p.length-1) return p[m].pb; const a=p[m-1], b=p[m], c=p[m+1];
+  const den=(b.pb-a.pb)*(b[key]-c[key])-(b.pb-c.pb)*(b[key]-a[key]); if (!den) return b.pb;
+  const v = b.pb - 0.5*(Math.pow(b.pb-a.pb,2)*(b[key]-c[key]) - Math.pow(b.pb-c.pb,2)*(b[key]-a[key]))/den; return (isNaN(v)||v<a.pb||v>c.pb) ? b.pb : v; }
+function targetPb(pts, key, tv){ for (let i=0;i<pts.length-1;i++){ const a=pts[i], b=pts[i+1]; if (a[key]==null||b[key]==null) continue;
+  if ((a[key]-tv)*(b[key]-tv)<=0 && a[key]!==b[key]) return a.pb + (tv-a[key])/(b[key]-a[key])*(b.pb-a.pb); } return null; }
+const f2 = (v,d) => v==null||!isFinite(v) ? '-' : v.toFixed(d==null?2:d);
+function sub(ti, kind, rows, heads, eqTxt, nm){
+  return `<div class="trial-sub"><h4>${nm}</h4><div class="a-src"><bdi dir="ltr">${eqTxt}</bdi></div><table class="a-tbl"><thead><tr><th>م</th>${heads.map(h=>`<th>${h}</th>`).join('')}<th>${kind==='gmm'?'Gmm':'Gmb'}</th><th></th></tr></thead><tbody>
+  ${rows.map((r,ri)=>`<tr><td>${ri+1}</td>${['a','b','c'].map(k=>`<td><input type="number" step="any" value="${esc(r[k])}" oninput="DESIGN.tr(${ti},'${kind}',${ri},'${k}',this.value)"></td>`).join('')}<td class="calc" id="trc_${kind}_${ti}_${ri}">-</td><td><button class="tb-btn warn" onclick="DESIGN.trDelS(${ti},'${kind}',${ri})">×</button></td></tr>`).join('')}
+  </tbody></table><button class="tb-btn" onclick="DESIGN.trAddS(${ti},'${kind}')">+ ${kind==='gmm'?'إضافة عينة Gmm':'إضافة قالب'}</button></div>`;
+}
+function trialsRender(){
+  const host = g('ds_trials_box'); if (!host) return;
+  const D = (D41&&D41.eq&&D41.eq.bowlWater) || {src:'',text:''};
+  host.innerHTML = `<h3 class="text-lg font-bold mb-2">2. العينات التجريبية بنسب أسفلت مختلفة (AC%)</h3>
+  <p class="a-note">المعادلات من دليل MOT ملحق أ وD2041 وD2726 كما في تبويب مارشال. لا حدود قبول هنا بدون مصدر: قارن النتائج بحدود تبويب مارشال.</p>
+  <div class="a-grid mb-3"><div><label>Gsb (الوزن النوعي الكلي للركام)</label><input type="number" step="any" value="${esc(S.gsb)}" oninput="DESIGN.tset('gsb',this.value)"></div>
+   <div><label>Gb (الوزن النوعي للبيتومين)</label><input type="number" step="any" value="${esc(S.gb)}" oninput="DESIGN.tset('gb',this.value)"></div>
+   <div><label>Va المستهدف % (إدخال المستخدم)</label><input type="number" step="any" value="${esc(S.tvaPct)}" oninput="DESIGN.tset('tvaPct',this.value)"></div></div>
+  <div class="no-print mb-2"><button class="tb-btn" onclick="DESIGN.trAdd()">+ عينة AC% جديدة</button> <button class="tb-btn" onclick="DESIGN.pullMarshall()">سحب من تبويب مارشال (Pb والثبات والانسياب وقوالب Gmb)</button></div>
+  ${S.trials.map((t,ti)=>`<div class="trial-card"><div class="a-grid mb-2"><div><label>عينة نسبة بيتومين #${ti+1}: AC% (Pb)</label><input type="number" step="any" value="${esc(t.pb)}" oninput="DESIGN.tr(${ti},'pb',0,'',this.value)"></div>
+    <div><label>الثبات (كجم)</label><input type="number" step="any" value="${esc(t.stab)}" oninput="DESIGN.tr(${ti},'stab',0,'',this.value)"></div>
+    <div><label>الانسياب (مم)</label><input type="number" step="any" value="${esc(t.flow)}" oninput="DESIGN.tr(${ti},'flow',0,'',this.value)"></div>
+    <div style="align-self:end"><button class="tb-btn warn" onclick="DESIGN.trDel(${ti})">حذف العينة</button></div></div>
+   <div class="a-grid" style="grid-template-columns:1fr 1fr">${sub(ti,'gmm',t.gmm,['A (جم)','B (جم)','C (جم)'],'Gmm = A / (A − (C − B)) — '+D.src,'بيانات Gmm الخام (ASTM D2041)')}
+   ${sub(ti,'gmb',t.gmb,['جاف A (جم)','SSD B (جم)','في الماء C (جم)'],'Gmb = A / (B − C) — D2726 معادلة 1','بيانات Gmb الخام (D6926 / D6927)')}</div>
+   <div class="a-grid mt-2" id="trres_${ti}"></div></div>`).join('')}
+  <h3 class="text-lg font-bold mt-4 mb-2">منحنيات تصميم مارشال (مقابل AC%)</h3>
+  <div class="a-grid" style="grid-template-columns:repeat(2,1fr)">${['UW','Stab','Flow','Va','Vma','Vfa'].map(k=>`<div style="height:260px"><canvas id="chart${k}"></canvas></div>`).join('')}</div>
+  <h3 class="text-lg font-bold mt-4 mb-2">3. تحديد نسبة البيتومين المثلى (OBC)</h3><div id="ds_obc"></div>`;
+  trialsCalc();
+}
+let curveCharts = {};
+function trialsCalc(){
+  const pts = trialPoints(); try{ graphReport(); oacReport(); }catch(e){}
+  S.trials.forEach((t,ti)=>{ const o = trialCalc(t);
+    o.gmmI.forEach((v,ri)=>{ const e=g(`trc_gmm_${ti}_${ri}`); if(e) e.textContent=f2(v,3); }); o.gmbI.forEach((v,ri)=>{ const e=g(`trc_gmb_${ti}_${ri}`); if(e) e.textContent=f2(v,3); });
+    const r = g('trres_'+ti); if (r) r.innerHTML = (o.gmm==null ? `<div class="a-warn" style="grid-column:1/-1">بدون قياس Gmm لهذه النسبة: Va وVFA وPbe غير محسوبة ولا تدخل في المنحنيات أو OBC (VMA يُحسب طبيعي لأنه لا يحتاج Gmm). أدخل قراءات Gmm المقيسة لهذه النسبة تحديدًا (D2041).</div>` : '') + [['Gmm',f2(o.gmm,3)],['Gmb',f2(o.gmb,3)],['Va %',f2(o.va)],['VMA %',f2(o.vma)],['VFA %',f2(o.vfa)],['الوزن الحجمي كجم/م³',f2(o.uw,1)]].map(([a,b])=>`<div class="calc" style="padding:6px;border-radius:8px"><div class="a-note">${a}</div><b>${b}</b></div>`).join(''); });
+  const pbStab = peakPb(pts,'stab'), pbUw = peakPb(pts,'uw'), tv = num(S.tvaPct), pbVa = tv!=null ? targetPb(pts,'va',tv) : null;
+  const obc = num(S.obc);
+  const defs = [['chartUW',T('الوزن الحجمي (Gmb×1000)'),'uw',T('كجم/م³'),'#4caf50'],['chartStab',T('الثبات'),'stab',T('كجم'),'#ef5350'],['chartFlow',T('الانسياب'),'flow',T('مم'),'#ffca28'],['chartVa',T('الفراغات الهوائية Va'),'va','%','#64b5f6'],['chartVma','VMA','vma','%','#ba68c8'],['chartVfa','VFA','vfa','%','#4dd0e1']];
+  if (typeof Chart!=='undefined') defs.forEach(([id,lb,k,un,col])=>{ const cv=g(id); if(!cv) return; if (curveCharts[id]) curveCharts[id].destroy();
+    const d = pts.filter(p=>p[k]!=null&&isFinite(p[k])).map(p=>({x:p.pb,y:p[k]})), ys = d.map(q=>q.y), lo = ys.length?Math.min(...ys):0, hi = ys.length?Math.max(...ys):1, pad=(hi-lo)*0.15||1;
+    const ds=[{label:lb,data:d,borderColor:col,backgroundColor:col,tension:0.3,pointRadius:4}]; if (obc!=null) ds.push({label:'OBC',data:[{x:obc,y:lo-pad},{x:obc,y:hi+pad}],borderColor:'#ff5252',borderDash:[6,4],pointRadius:0});
+    curveCharts[id] = new Chart(cv,{type:'line',data:{datasets:ds},options:{animation:false,maintainAspectRatio:false,scales:{x:{type:'linear',title:{display:true,text:'AC % (Pb)'}},y:{min:lo-pad,max:hi+pad,title:{display:true,text:un}}},plugins:{legend:{display:false},title:{display:true,text:lb}}}}); });
+  const at = k => obc!=null ? interp(pts,k,obc) : null;
+  const ob = g('ds_obc'); if (ob) ob.innerHTML = `<p class="a-note">قراءات من المنحنيات (قيم محسوبة من مدخلاتك وليست حدود مواصفة): Pb عند ذروة الثبات، Pb عند ذروة الوزن الحجمي، Pb عند Va المستهدف. طريقة المتوسط بينهم من المنصة القديمة ولم تُرفق لها مصدر في الدليل، لذلك OBC النهائي مدخل من المستخدم.</p>
+   <div class="a-grid"><div class="calc" style="padding:6px;border-radius:8px"><div class="a-note">Pb عند ذروة الثبات</div><b>${f2(pbStab)}</b></div><div class="calc" style="padding:6px;border-radius:8px"><div class="a-note">Pb عند ذروة الوزن الحجمي</div><b>${f2(pbUw)}</b></div><div class="calc" style="padding:6px;border-radius:8px"><div class="a-note">Pb عند Va المستهدف</div><b>${pbVa==null?'-':f2(pbVa)}</b></div>
+   <div><label>OBC المختار % (إدخال المستخدم)</label><input type="number" step="any" value="${esc(S.obc)}" onchange="DESIGN.tset('obc',this.value,1)"></div></div>
+   <h4 class="mt-3 mb-1">ملخص التصميم عند OBC (استيفاء خطي بين العينات؛ بدون حكم مطابقة بلا مصدر)</h4>
+   ${specBox(at)}`;
+}
+
+/* ---- جدول المطابقة عند OBC + قوالب حدود المواصفة: كل الحدود خانات فاضية يدخلها المستخدم (بدون أي رقم افتراضي) ---- */
+const LIMROWS = [['الثبات (كجم)','stab',1,'minStab',null],['الانسياب (مم)','flow',2,'minFlow','maxFlow'],['VMA %','vma',2,'minVMA',null],['VFA %','vfa',2,'minVFA','maxVFA'],['فراغات الهواء Va %','va',2,'minVa','maxVa'],['نسبة الغبار للبيتومين الفعال','db',2,'minDB','maxDB'],['فقدان الثبات المحتجز %','loss',1,null,'maxLoss'],['الوزن الحجمي (كجم/م³)','uw',1,null,null],['Pbe %','pbe',2,null,null]];
+function presets(){ try { return JSON.parse(localStorage.getItem('asph_specpresets')||'{}'); } catch(e){ return {}; } }
+function limIn(k){ const L=S.lim||{}; return `<input type="number" step="any" style="width:70px" value="${esc(L[k]||'')}" onchange="DESIGN.lset('${k}',this.value)">`; }
+function specBox(at){
+  const L = S.lim||{}, names = Object.keys(presets());
+  const rows = LIMROWS.map(([n,k,d,mn,mx])=>{
+    const manual = (k==='db'||k==='loss'), v = manual ? num((S.man||{})[k]) : at(k);
+    const lo = mn?num(L[mn]):null, hi = mx?num(L[mx]):null;
+    let st = '-'; if (!mn && !mx) st='—'; else if (lo==null && hi==null) st='أدخل الحد'; else if (v==null) st='-'; else st = ((lo==null||v>=lo)&&(hi==null||v<=hi)) ? '<b style="color:#2e7d32">مطابق</b>' : '<b style="color:#c62828">غير مطابق</b>';
+    const val = manual ? `<input type="number" step="any" style="width:80px" value="${esc((S.man||{})[k]||'')}" onchange="DESIGN.mset('${k}',this.value)">` : f2(v,d);
+    const req = (!mn&&!mx) ? '—' : (mn&&mx ? limIn(mn)+' – '+limIn(mx) : mn ? '≥ '+limIn(mn) : '≤ '+limIn(mx));
+    return `<tr><td>${n}</td><td class="calc">${val}</td><td>${req}</td><td>${st}</td></tr>`; }).join('');
+  return `<h4 class="mt-3 mb-1">5. ملخص التصميم النهائي عند OBC: جدول المطابقة</h4>
+   <div class="a-grid mb-2"><div><label>قالب حدود المواصفة</label><select id="ds_presetsel">${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')||'<option value="">لا قوالب محفوظة بعد</option>'}</select></div>
+   <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap"><button class="tb-btn" onclick="DESIGN.presetLoad()">تحميل</button><button class="tb-btn" onclick="DESIGN.presetSave()">حفظ الحالي</button><button class="tb-btn warn" onclick="DESIGN.presetDel()">حذف</button></div></div>
+   <p class="a-note">القالب يحفظ كل الحدود المدخلة أدناه. الحدود خانات فاضية: اكتب حدود مواصفة مشروعك من مرجعك المعتمد، والحالة تتحدث فورًا. الغبار/البيتومين وفقدان الثبات المحتجز تُدخل قيمتها يدويًا.</p>
+   <table class="a-tbl"><thead><tr><th>الخاصية</th><th>القيمة عند OBC</th><th>المتطلب (قابل للتعديل)</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function all(){ trialsRender(); graphReport(); oacReport(); libRender(); savedRender(); top(); table(); messages(); draw(); report(); saveTab('Design'); }
 function mount(){ g('sectionDesign').innerHTML = html(); all(); }
+/* ---- تصميمات محفوظة بالاسم (حفظ/تحميل/حذف) محليًا ---- */
+const SAVED_KEY = 'asph_designs';
+function savedAll(){ try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '{}') || {}; } catch(e){ return {}; } }
+function savedRender(){
+  const host = g('ds_saved'); if (!host) return;
+  const names = Object.keys(savedAll());
+  host.innerHTML = `<div class="a-grid"><div><label>تصميم محفوظ</label><select id="ds_savedsel">${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('') || '<option value="">لا تصميمات محفوظة بعد</option>'}</select></div>
+   <div style="align-self:end"><button class="tb-btn" onclick="DESIGN.saveCurrent()">حفظ التصميم الحالي</button> <button class="tb-btn" onclick="DESIGN.loadSaved()">تحميل</button> <button class="tb-btn warn" onclick="DESIGN.delSaved()">حذف</button></div></div>`;
+}
+window.DESIGN_JMF = name => { try { const k = key(name); const r = universe().find(x => key(x.sieve) === k); if (!r) return null; const jm = (S.jmf[r.k] != null && S.jmf[r.k] !== '') ? num(S.jmf[r.k]) : null, tol = tolFor(r.k); if (jm == null || tol == null) return null; return { lo: jm - tol, hi: Math.min(100, jm + tol) }; } catch(e) { return null; } };
+window.DESIGN_OBC = () => { const pts = trialPoints(), obc = num(S.obc); return { obc, uw: obc!=null ? interp(pts,'uw',obc) : null }; };
 window.DESIGN = {
+  lset(k,v){ (S.lim=S.lim||{})[k]=v; trialsCalc(); saveTab('Design'); },
+  mset(k,v){ (S.man=S.man||{})[k]=v; trialsCalc(); saveTab('Design'); },
+  presetSave(){ const n=(prompt('اسم القالب:')||'').trim(); if(!n) return; const P=presets(); P[n]=JSON.parse(JSON.stringify(S.lim||{})); localStorage.setItem('asph_specpresets',JSON.stringify(P)); trialsCalc(); },
+  presetLoad(){ const n=g('ds_presetsel').value, P=presets(); if(!P[n]) return; S.lim=JSON.parse(JSON.stringify(P[n])); trialsCalc(); saveTab('Design'); },
+  presetDel(){ const n=g('ds_presetsel').value, P=presets(); if(!P[n]||!confirm('حذف القالب؟')) return; delete P[n]; localStorage.setItem('asph_specpresets',JSON.stringify(P)); trialsCalc(); },
+  tset(k,v,re){ S[k]=v; if (re) trialsCalc(); else trialsCalc(); saveTab('Design'); },
+  trAdd(){ S.trials.push(newTrial()); trialsRender(); saveTab('Design'); },
+  pullMarshall(){
+    const M = window.MARSHALL_PULL ? window.MARSHALL_PULL() : [];
+    const std = M.filter(x=>x.cond!=='soak');
+    const en = window.I18N && I18N.lang==='en';
+    if (!std.length) return alert(en?'No Marshall sets with a binder content (Pb) in the Marshall tab yet.':'لا توجد مجموعات بنسبة بيتومين مدخلة في تبويب مارشال بعد.');
+    if (S.trials.length && !confirm(en?('Add '+std.length+' specimen(s) pulled from the Marshall tab (Pb, corrected stability, flow, raw Gmb molds). Gmm raw readings are pulled only for the specimen matching the Pb recorded in the Gmm tab; other specimens stay empty and flagged for their own Gmm measurement). Keep current specimens?'):('إضافة '+std.length+' عينة مسحوبة من تبويب مارشال (Pb والثبات المصحح والانسياب وقوالب Gmb الخام). قراءات Gmm الخام تُسحب فقط للعينة المطابقة لنسبة Pb المسجلة في تبويب Gmm؛ باقي العينات تُترك Gmm فارغة ومعلَّمة لإدخال قياسها الخاص) إلى العينات الحالية؟'))) return;
+    const gmmRows = window.GMM_PULL ? window.GMM_PULL() : [];
+    const gmmPb = window.GMM_PB ? window.GMM_PB() : null;
+    std.forEach(x=>{
+      const t = newTrial();
+      t.pb = String(x.pb);
+      if (x.stab!=null) t.stab = x.stab.toFixed(1);
+      if (x.flow!=null) t.flow = x.flow.toFixed(2);
+      const gs = x.specs.filter(r=>r.a||r.b||r.c);
+      if (gs.length) t.gmb = gs.map(r=>({a:r.a,b:r.b,c:r.c}));
+      // Gmm يختلف باختلاف نسبة البيتومين: تُسحب قراءات Gmm فقط للعينة المطابقة لنسبة Pb المسجلة في تبويب Gmm، وغيرها يُترك فارغًا ومعلَّمًا حتى يدخله المستخدم
+      if (gmmRows.length && gmmPb!=null && x.pb===gmmPb) t.gmm = gmmRows.map(r=>({a:r.a,b:r.b,c:r.c}));
+      S.trials.push(t);
+    });
+    trialsRender(); saveTab('Design');
+  },
+  trDel(i){ if (!confirm('حذف العينة؟')) return; S.trials.splice(i,1); trialsRender(); saveTab('Design'); },
+  tr(i,a,ri,k,v){ const t=S.trials[i]; if (a==='gmm'||a==='gmb') t[a][ri][k]=v; else t[a]=v; trialsCalc(); saveTab('Design'); },
+  trAddS(i,kind){ S.trials[i][kind].push({a:'',b:'',c:''}); trialsRender(); },
+  trDelS(i,kind,ri){ S.trials[i][kind].splice(ri,1); trialsRender(); },
   set(k,v,re){ S[k]=v; if (k==='gradingKey'){ } re ? all() : (report(), saveTab('Design')); },
   libUse(){ const sel = g('ds_libsel'), m = sel && findMat(sel.value); if (!m) return; S.stock.push({ name:m.name, pct:'', pass:Object.assign({}, m.pass) }); all(); },
   libAddMat(){ LIB.mats.push({ id:'m'+(_libSeq++), name:'خامة جديدة', pass:{} }); saveLib(); libRender(); },
@@ -175,7 +372,34 @@ window.DESIGN = {
   pass(i,k,v){ S.stock[i].pass[key(k)||k]=v; all2(); },
   jmf(k,v){ S.jmf[k]=v; all2(); },
   _lib(){ return LIB; },
-  man(k,f,v){ (S.manual[k]=S.manual[k]||{})[f]=v; all2(); }
+  man(k,f,v){ (S.manual[k]=S.manual[k]||{})[f]=v; all2(); },
+  pullC136(){
+    const mats = window.C136_PASSING ? window.C136_PASSING() : [];
+    if (!mats.length) { alert('لا توجد خامات بنسب مار محسوبة في تبويب التحليل المنخلي. أدخل كتل المحجوز هناك أولًا.'); return; }
+    if (S.stock.length && !confirm('سيُستبدل ركام الخلطة الحالي بخامات تبويب التحليل المنخلي (تُسحب نسب المار المحسوبة فقط، وتُترك نسب الخلط فارغة لإدخالها). متابعة؟')) return;
+    S.stock = mats.map(m => ({ name: m.name, pct: '', pass: Object.assign({}, m.pass) }));
+    all();
+  },
+  saveCurrent(){
+    const name = prompt('اسم التصميم:', S.sample || 'تصميم'); if (!name) return;
+    const all0 = savedAll(); all0[name] = { savedAt: new Date().toISOString(), state: JSON.parse(JSON.stringify(S)) };
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(all0)); } catch(e){}
+    savedRender();
+  },
+  loadSaved(){
+    const sel = g('ds_savedsel'), name = sel && sel.value, rec = name && savedAll()[name];
+    if (!rec) { alert('اختر تصميمًا محفوظًا أولًا.'); return; }
+    if (!confirm('سيُستبدل ما في التبويب بالتصميم المحفوظ «' + name + '». متابعة؟')) return;
+    S = Object.assign(blank(), rec.state); mount();
+  },
+  delSaved(){
+    const sel = g('ds_savedsel'), name = sel && sel.value;
+    if (!name || !savedAll()[name]) { alert('اختر تصميمًا محفوظًا أولًا.'); return; }
+    if (!confirm('حذف التصميم المحفوظ «' + name + '»؟')) return;
+    const all0 = savedAll(); delete all0[name];
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(all0)); } catch(e){}
+    savedRender();
+  }
 };
 function all2(){ const a = document.activeElement, id = a && a.id; const pos = a && a.selectionStart; table(); messages(); draw(); report(); saveTab('Design'); }
 TAB_HOOKS.Design = {
@@ -188,6 +412,9 @@ TAB_HOOKS.Design = {
   demo(){ const p = getProfile(); const o = gradingOptions()[0];
     S = Object.assign(blank(), { project:'Demo example (not an actual result)', sample:'Example', gradingKey:o.k, stock:[{name:'Aggregate 1',pct:'50',pass:{}},{name:'Aggregate 2',pct:'50',pass:{}}] });
     universe().forEach(r => { if (r.spec) { const mid = (r.spec[0] + (r.spec[1]==null?100:r.spec[1]))/2; S.stock[0].pass[r.k] = String(mid); S.stock[1].pass[r.k] = String(mid); } });
+    S.gsb='2.650'; S.gb='1.030'; S.tvaPct='4'; S.trials = [[4.5,2200,3.0,2.50,2.38],[5.0,2400,3.2,2.48,2.40],[5.5,2500,3.5,2.46,2.41],[6.0,2350,3.9,2.44,2.42]].map(f=>({ pb:String(f[0]), stab:String(f[1]), flow:String(f[2]),
+      gmm:[0,1].map(()=>({a:'1500',b:'2000',c:String(Math.round((3500-1500/f[3])*10)/10)})), gmb:[0,1,2].map(()=>({a:'1200',b:String(Math.round((700+1200/f[4])*10)/10),c:'700'})) }));
+    S.obc='5.2';
     mount(); }
 };
 window.DESIGN_LIB = {

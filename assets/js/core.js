@@ -1,5 +1,5 @@
 /* الهيكل المشترك: التبديل بين التبويبات، البروفايلات، الحفظ المحلي، تصدير/استيراد/إعادة تعيين/مثال، الطباعة */
-const ASPH_TABS = ['Home','C136','Design','Marshall','Gmm','D2172','Core','Qty','Spray','D5','D36','D113','D92','D70','D2170'];
+const ASPH_TABS = ['Home','C136','C127','C128','C131','D4791','C88','Design','Marshall','Gmm','D2172','Core','Qty','Spray','D5','D36','D113','D92','D70','D2170','RTFOT','TSR','IDT','SE','D2042','D95','D4402','IGN','CAN'];
 let currentTab = 'Home';
 let currentProfileId = 'taif';
 const TAB_HOOKS = {}; // tab -> {onShow, getState, setState, reset, demo, name}
@@ -14,9 +14,11 @@ function switchTab(tab){
   ASPH_TABS.forEach(t => {
     const b = document.getElementById('tab' + t); if (b) b.classList.toggle('sb-active', t === tab);
     const s = document.getElementById('section' + t); if (s) s.classList.toggle('hidden', t !== tab);
+    if (s && t !== 'Home' && t !== 'D2172') s.classList.add('lg', 'no-palette');
   });
   const h = TAB_HOOKS[tab]; if (h && h.onShow) h.onShow();
   applyRptStyle(tab);
+  applyTabLock(tab);
   window.scrollTo({ top: 0 });
 }
 function getProfile(){ return window.ASPH_PROFILES[currentProfileId]; }
@@ -54,16 +56,37 @@ function cycleRptStyle(tab){
   try { localStorage.setItem('asph_rptstyle_' + tab, next); } catch(e){}
   applyRptStyle(tab);
 }
-/* شريط التبويب: أربعة أزرار + نمط التقرير + طباعة (تصدير / استيراد / تعيين / مثال) */
+/* شريط التبويب: مثال + تصدير/استيراد + إكسيل + نمط التقرير + طباعة + قفل + تعيين */
 function tabBar(tab, title){
   return `<div class="tab-bar no-print"><span class="tb-title">${title}</span><div style="display:flex;gap:8px;flex-wrap:wrap">
    <button class="tb-btn" onclick="tabDemo('${tab}')">تحميل مثال تجريبي</button>
    <button class="tb-btn" onclick="tabExport('${tab}')">تصدير</button>
    <button class="tb-btn" onclick="tabImport('${tab}')">استيراد</button>
+   <button class="tb-btn tb-nolock" onclick="tabExcel('${tab}')">تصدير إكسيل</button>
    <button class="tb-btn" onclick="cycleRptStyle('${tab}')">نمط التقرير: <span id="rptstyle_${tab}">${rptStyleName(tab)}</span></button>
    <button class="tb-btn" onclick="openSpecGuide('${tab}')">مرجع المواصفة</button>
-   <button class="tb-btn" onclick="printReport('${tab}')">طباعة التقرير</button>
-   <button class="tb-btn warn" onclick="tabReset('${tab}')">إعادة تعيين</button></div></div>`;
+   <button class="tb-btn tb-nolock" onclick="RPTFORM.open()">بيانات رأس التقرير</button>
+   <button class="tb-btn tb-nolock" onclick="printReport('${tab}')">التقرير النهائي (طباعة)</button>
+   <button class="tb-btn warn" onclick="tabReset('${tab}')">إعادة تعيين</button>
+   <button class="tb-btn tb-nolock" id="lockBtn_${tab}" onclick="toggleTabLock('${tab}')"><span class="lk-tx">قفل النتائج</span></button></div></div>
+   <div class="lock-banner no-print" id="lockBanner_${tab}">هذا القسم مقفل. اضغط «إلغاء قفل النتائج» للتعديل أو إعادة التعيين.</div>`;
+}
+/* قفل النتائج لكل تبويب: يعطل كل المدخلات والأزرار ما عدا أزرار tb-nolock (القفل والطباعة والإكسيل) */
+function isTabLocked(tab){ try { return localStorage.getItem('asph_lock_' + tab) === '1'; } catch(e){ return false; } }
+function applyTabLock(tab){
+  const sec = document.getElementById('section' + tab); if (!sec) return;
+  const locked = isTabLocked(tab);
+  sec.classList.toggle('section-locked', locked);
+  sec.querySelectorAll('input, textarea, select').forEach(el => { if (el.type === 'file') return; el.disabled = locked; });
+  sec.querySelectorAll('button').forEach(el => { if (!el.classList.contains('tb-nolock')) el.disabled = locked; });
+  const banner = document.getElementById('lockBanner_' + tab); if (banner) banner.classList.toggle('show', locked);
+  const btn = document.getElementById('lockBtn_' + tab);
+  if (btn) { btn.classList.toggle('is-locked', locked);
+    const tx = btn.querySelector('.lk-tx'); if (tx) tx.textContent = locked ? 'إلغاء قفل النتائج' : 'قفل النتائج'; }
+}
+function toggleTabLock(tab){
+  try { localStorage.setItem('asph_lock_' + tab, isTabLocked(tab) ? '0' : '1'); } catch(e){}
+  applyTabLock(tab);
 }
 function tabReset(tab){ if (!confirm('مسح بيانات هذا التبويب؟')) return; const h = TAB_HOOKS[tab]; h.reset(); saveTab(tab); }
 function tabDemo(tab){
@@ -93,10 +116,19 @@ function printReport(tab){
   const done = () => { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); window.print();
 }
+function printUnified(){
+  const on = ASPH_TABS.filter(t => t !== 'Home' && TAB_HOOKS[t] && TAB_HOOKS[t].isDone && TAB_HOOKS[t].isDone() && document.querySelector('#section' + t + ' .report-sheet'));
+  if (!on.length) { alert('لا توجد نتائج مكتملة في أي تبويب بعد.'); return; }
+  ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (!s) return; const show = on.includes(t); s.classList.toggle('hidden', !show); s.classList.toggle('pa-on', show); if (show) { const h = TAB_HOOKS[t]; if (h && h.onShow) h.onShow(); applyRptStyle(t); } });
+  document.body.classList.add('print-report', 'print-all');
+  const done = () => { document.body.classList.remove('print-report', 'print-all'); ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (s) s.classList.remove('pa-on'); }); switchTab(currentTab); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done); setTimeout(() => window.print(), 300);
+}
 function saveTab(tab){
   const h = TAB_HOOKS[tab]; if (!h) return;
   try { localStorage.setItem('asph_tab_' + tab, JSON.stringify(h.getState())); } catch(e){}
   const b = document.getElementById('badge_' + tab); if (b && h.isDone) b.className = 'sb-badge' + (h.isDone() ? ' done' : '');
+  applyTabLock(tab);
 }
 function loadTab(tab){
   const h = TAB_HOOKS[tab]; if (!h) return;

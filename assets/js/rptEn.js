@@ -3,7 +3,7 @@
 const RE = {
   prof(){ return getProfile().nameEn; },
   trio(method, ref){ return `<div class="rpt-trio"><div><b>Profile:</b> ${esc(getProfile().nameEn)}</div><div><b>Method:</b> ${method}</div><div><b>Reference:</b> ${ref}</div></div>`; },
-  sign(first){ return `<div class="a-note">${first}: ____________ &nbsp; Reviewed by: ____________</div>`; },
+  sign(first){ return `<div class="rpt-remarks"><b>Remarks:</b><div class="rm-line"></div><div class="rm-line"></div></div><div class="rpt-sig"><div><div class="sg-role">${first}</div><div class="sg-line">Name / Signature / Date</div></div><div><div class="sg-role">Reviewed by</div><div class="sg-line">Name / Signature / Date</div></div><div><div class="sg-role">Approved by</div><div class="sg-line">Name / Signature / Date</div></div></div>`; },
   mixSrc: { mix1: 'ACES report MA.MMO26000385, p. 8 of 11', mix2: 'ACES report MA.MMR26002443, p. 56 of 66 (ASTM D5444-24 + D2172), Base Course Plant Trial sample' },
   mixLimSrc: { mix1: 'project mix limits, item 3.0 of the same report', mix2: 'Project Specification Requirements (approx. p. 52 of the report)' },
   motGrading: { base1: 'Base Course Grading I (NMAS 32 mm)', base2: 'Base Course Grading II (NMAS 22 mm)', base3: 'Base Course Grading III (NMAS 19 mm)', surf1: 'Wearing Course Grading I (NMAS 16 mm)', surf2: 'Wearing Course Grading II (NMAS 12.5 mm)', surf3: 'Wearing Course Grading III (NMAS 9.5 mm)' },
@@ -11,6 +11,7 @@ const RE = {
   gradingLabel(c){ // c = current() grading option from design.js
     if (!c) return '-';
     if (c.kind === 'mot') return RE.motGrading[c.k.slice(2)] || '-';
+    if (c.kind === 'xmot') return RE.motGrading[c.k.slice(2)] || '-';
     if (c.kind === 'taif') { const pr = (getProfile().projects || {})[c.k.slice(2)]; return pr ? pr.nameEn : '-'; }
     if (c.kind === 'grad') { const it = ((getProfile().gradings || {}).items || {})[c.k.slice(2)]; return it ? (it.nameEn || it.nameAr) : '-'; }
     if (c.kind === 'utable') { const t = ((window.DESIGN_LIB ? DESIGN_LIB.get().tables : []) || []).find(x => 't:'+x.id === c.k); return t ? (t.name + ' (custom)') : '-'; }
@@ -18,7 +19,9 @@ const RE = {
   },
   gradingSrc(c){
     if (!c) return '-';
+    if (c.kind === 'mot' && getProfile().jmfTolerance && getProfile().jmfTolerance.srcLabel) return 'Saudi General Specification of Urban Road Construction, Table 7.3.4 Aggregate gradation requirements for asphaltic concrete mixes (printed p. 241)';
     if (c.kind === 'mot') return RE.MOT + ', Table 13 Aggregate Grading Requirements, PDF p. 99 (printed p. 30)';
+    if (c.kind === 'xmot') return RE.MOT + ', Table 13 Aggregate Grading Requirements, PDF p. 99 (printed p. 30)';
     if (c.kind === 'taif') { const k = c.k.slice(2); return (getProfile().projects[k].nameEn) + ' - ' + (RE.mixSrc[k] || ''); }
     if (c.kind === 'grad') { const gr = getProfile().gradings; const it = gr && gr.items[c.k.slice(2)]; return (it && it.srcEn) || (gr && (gr.srcEn || gr.src)) || '-'; }
     if (c.kind === 'utable') { const t = ((window.DESIGN_LIB ? DESIGN_LIB.get().tables : []) || []).find(x => 't:'+x.id === c.k); return 'Custom gradation table "' + (t ? t.name : '') + '" entered by the user (no external source)'; }
@@ -49,7 +52,7 @@ const RE = {
     }
     if (k === 'saudi' && p.marshallClasses) {
       n.push('Stability retention: Table 8-5-2');
-      if (p.minVmaPct && p.minVmaPct.value == null) n.push('No minimum VMA limit is set for this profile; enter it manually when required.');
+      if (p.minVmaPct && p.minVmaPct.byNmsMm) n.push('Minimum VMA by maximum nominal size: Table 8.5.3 (VMA computed with effective specific gravity Gse).'); else if (p.minVmaPct && p.minVmaPct.value == null) n.push('No minimum VMA limit is set for this profile; enter it manually when required.');
     }
     return n;
   },

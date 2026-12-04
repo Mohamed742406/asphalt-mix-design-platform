@@ -7,7 +7,7 @@ const ELKSYNC = (function () {
   try { const sc = JSON.parse(localStorage.getItem('asph_fb_cfg') || 'null'); if (sc && sc.apiKey && sc.projectId) CFG = { apiKey: sc.apiKey, projectId: sc.projectId, baseUrl: sc.baseUrl || CFG.baseUrl, configured: true }; } catch (e) {}
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   let _tok = null;
-  const TAB_METHOD = { C136: 'C136', Design: 'JMF', Marshall: 'D6927', Gmm: 'D2041', D2172: 'D2172', Core: 'D3549·D2726', Qty: 'Qty', Spray: 'D2995', D5: 'D5', D36: 'D36', D113: 'D113', D92: 'D92', D70: 'D70', D2170: 'D2170' };
+  const TAB_METHOD = { C136: 'C136', C127: 'C127', C131: 'C131', D4791: 'D4791', C88: 'C88', C128: 'C128', Design: 'JMF', Marshall: 'D6927', Gmm: 'D2041', D2172: 'D2172', Core: 'D3549·D2726', Qty: 'Qty', Spray: 'D2995', D5: 'D5', D36: 'D36', D113: 'D113', D92: 'D92', D70: 'D70', D2170: 'D2170', RTFOT: 'D2872', TSR: 'D4867', IDT: 'D6931', SE: 'D2419', D2042: 'D2042', D95: 'D95', D4402: 'D4402', IGN: 'D6307', CAN: 'TP108' };
 
   /* ---- تسجيل الدخول: بريد/كلمة مرور (REST) أو نافذة Google (SDK من gstatic عند الحاجة). لا تُحفظ كلمة المرور أبدا. ---- */
   function authSave(a) {

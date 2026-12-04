@@ -37,18 +37,19 @@
 @media print{
  #elkBanner,#sidebarNav,#profileBar,.tab-bar,.no-print{display:none !important}
  .tab-section.hidden{display:none !important}
- body{background:#fff}
+ html,body{background:#fff !important}
  .a-tbl input{border:none}
 }
 .report-sheet{display:block;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:18px;margin-top:16px}
 .report-sheet h2{font-size:1.1rem;font-weight:800;color:#2f4b75;border-bottom:2px solid #3a5a8c;padding-bottom:4px;margin-bottom:8px}
 .rpt-trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;font-size:.82rem;margin:8px 0}
 .rpt-trio div{background:#f1f5f9;border-radius:6px;padding:4px 8px}
-@media print{
- body.print-report .tab-section>*:not(.report-sheet){display:none !important}
+
+ body.print-report .tab-section *:not(.report-sheet):not(.report-sheet *):not(:has(.report-sheet)){display:none !important}
+ body.print-report .tab-section:has(.report-sheet),body.print-report .tab-section *:has(.report-sheet):not(.report-sheet){background:#fff !important;border:none !important;padding:0 !important;margin:0 !important;box-shadow:none !important;border-radius:0 !important;min-height:0 !important}
  body.print-report .report-sheet{border:none;padding:0}
  @page{size:A4;margin:12mm}
-}
+
 
 /* ===== أنماط التقرير الأربعة (زر «نمط التقرير» في شريط كل تبويب) ===== */
 /* 1) كلاسيكي: الشكل الحالي (الافتراضي) — لا قواعد إضافية */
@@ -110,3 +111,139 @@
 @media(max-width:760px){#elkBanner .bn-pic img{height:auto;aspect-ratio:1600/685;object-fit:contain}#elkBanner .bn-txt{display:flex;position:static;width:auto;padding:10px 14px;background:#2f4b75}}
 #sidebarLogo .logo-img{display:block;width:100%;max-width:170px;height:auto;aspect-ratio:1/1;object-fit:contain;margin:0 auto 8px;background:#fff;border-radius:10px;padding:3px}
 #sidebarNav.collapsed #sidebarLogo{display:none}
+
+/* ===== v4: صفحة تقرير ممتلئة + أزرار بشكل برنامج ===== */
+.report-sheet .rpt-remarks{margin-top:12px;font-size:.85rem}
+.report-sheet .rpt-remarks .rm-line{border-bottom:1px solid #cbd5e1;height:20px}
+.report-sheet .rpt-sig{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+.rpt-sig>div{border:1px solid #94a3b8;border-radius:8px;padding:8px 10px;text-align:center;font-size:.8rem}
+.rpt-sig .sg-role{font-weight:800;color:#2f4b75;border-bottom:1px solid #cbd5e1;padding-bottom:5px}
+.rpt-sig .sg-line{border-top:1px dashed #94a3b8;margin-top:34px;padding-top:4px;color:#475569;font-size:.72rem}
+
+ body.print-report #mainContent{padding:0 !important;margin:0 !important}
+ body.print-report #appLayout{display:block}
+ body.print-report .tab-section{padding:0 !important}
+ body.print-report .report-sheet{min-height:252mm;display:flex;flex-direction:column;font-size:.92rem;padding:0 !important}
+ body.print-report .report-sheet h2{font-size:1.25rem}
+ body.print-report .report-sheet .rpt-trio{font-size:.85rem}
+ body.print-report .report-sheet .rpt-remarks{margin-top:16px}
+ body.print-report .report-sheet .rpt-sig{margin-top:auto;padding-top:26px;break-inside:avoid}
+ body.print-report .report-sheet .a-tbl{font-size:.88rem}
+ body.print-report #sectionCore .report-sheet{zoom:.8;min-height:201mm}
+
+/* أزرار الشريط بشكل برنامج: مصمتة وموحدة الارتفاع */
+.tab-section .tab-bar .tb-btn{background:var(--acc,#3a5a8c);color:#fff;border:none;border-radius:8px;padding:7px 14px;min-height:32px;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.tab-section .tab-bar .tb-btn:hover{background:var(--acc,#3a5a8c);filter:brightness(1.18);color:#fff}
+.tab-section .tab-bar .tb-btn.warn{background:#8c3a3a;color:#fff}
+.tab-section .tab-bar .tb-btn.warn:hover{background:#a34646}
+.tab-section .tab-bar .tb-btn.is-locked{background:#7a5a10 !important;color:#ffe9b0 !important;border:none}
+.tab-section .tab-bar .tb-btn:disabled{opacity:.5;box-shadow:none}
+.tab-section .section-card .tb-btn{background:var(--acc,#3a5a8c);color:#fff;border:none}
+.tab-section .section-card .tb-btn:hover{background:var(--acc,#3a5a8c);filter:brightness(1.18);color:#fff}
+.tab-section .section-card .tb-btn.warn{background:#8c3a3a;color:#fff}
+.tab-section .section-card .tb-btn.warn:hover{background:#a34646}
+.subtab-btn.active,.view-toggle .tb-btn.on{box-shadow:inset 0 0 0 1.5px #fff}
+ body.print-report .tab-section,body.print-report .tab-section.lg{background:#fff !important} 
+
+/* ===== أزرار الشريط العلوي: ليلي/نهاري + اللغة (شكل برنامج) ===== */
+#modeBtn,#langBtn{background:#3a5a8c!important;color:#fff!important;border:1px solid #3a5a8c!important;border-radius:8px!important;padding:5px 14px!important;font-weight:700;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.4}
+#modeBtn:hover,#langBtn:hover{background:#2f4b75!important;border-color:#2f4b75!important}
+#modeBtn svg{display:inline-block!important;width:13px;height:13px}
+/* ===== اتجاه LTR للواجهة الإنجليزية ===== */
+[dir=ltr] #sidebarNav{border-left:none!important;border-right:1px solid var(--bd,#d9dde4)}
+[dir=ltr] #collapseBtn{text-align:left}
+[dir=ltr] .sb-item.sb-active{border-right:none!important;border-left:3px solid #3a5a8c}
+
+@media print{ body.print-all .tab-section.pa-on{break-after:page;page-break-after:always} body.print-all .tab-section.pa-on:last-of-type{break-after:auto} }
+
+/* v8: الطباعة على ورق أبيض بدون خلفية الصفحة الرمادية */
+
+ html body.print-report,body.print-report.bg-gray-100,body.print-report{background:#fff !important;padding-bottom:0 !important;min-height:0 !important}
+ body.print-report #appLayout{min-height:0 !important}
+ body.print-report .report-sheet{margin-top:0 !important}
+
+
+/* ===== v10: lab report form (print) ===== */
+.report-sheet.rf-sheet{font-family:Arial,Helvetica,sans-serif;color:#000}
+.rf-top,.rf-bot{display:block;width:100%}
+.rf-title{text-align:center;margin:4px 0 6px;font-weight:700}
+.rf-t1{font-size:11pt;text-decoration:underline}.rf-t2{font-size:10pt;text-decoration:underline}.rf-t3{font-size:10pt}
+table.rf-info{width:100%;border-collapse:collapse;font-size:8.5pt;table-layout:auto;margin:0}
+table.rf-info td{border:1px solid #000;padding:1px 4px;height:15px}
+td.rf-l{font-weight:700;white-space:nowrap}
+td.rf-v{text-align:center}
+.rf-method{font-size:7.5pt;border:1px solid #000;border-top:none;padding:2px 4px}
+.rf-body{margin-top:6px}
+.rf-body .a-tbl{border-collapse:collapse;width:100%}
+.rf-body .a-tbl th,.rf-body .a-tbl td{border:1px solid #000 !important;color:#000 !important;background:#fff !important;padding:1px 3px;font-size:8.5pt !important;text-align:center}
+.rf-body .a-tbl th{font-weight:700;background:#f1f1f1 !important}
+.rf-body h3{font-size:9.5pt;font-weight:700;margin:6px 0 2px;color:#000}
+.rf-body .a-note{font-size:8pt;color:#000}
+.rf-remarks{margin-top:10px;font-size:8.5pt}.rf-remarks ul{margin:2px 0 0 28px;list-style:none;padding:0}
+.rf-sig{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:auto 0 8px;padding-top:14px;text-align:center;font-size:8.5pt;break-inside:avoid}
+.rf-sg-role{font-weight:700;margin-bottom:14px}.rf-sg-name{font-weight:700;min-height:14px}.rf-sg-title{border-top:0}
+
+ @page{size:A4;margin:8mm 10mm 12mm;@bottom-center{content:"Page " counter(page) " of " counter(pages);font:9pt Arial}}
+ body.print-report .report-sheet.rf-sheet{font-size:9pt}
+ body.print-report .report-sheet.rf-sheet h2{display:none}
+
+
+ body.print-report .tab-section .report-sheet.rf-sheet{min-height:274mm !important;height:auto;border:none !important;border-radius:0 !important;padding:0 !important;margin:0 !important;box-sizing:border-box}
+ body.print-report .report-sheet.rf-sheet table,body.print-report .report-sheet.rf-sheet td,body.print-report .report-sheet.rf-sheet th{border-radius:0 !important;box-shadow:none !important}
+ body.print-report .tab-section .report-sheet.rf-sheet table.rf-info td{background:#fff !important;color:#000 !important;border:1px solid #000 !important;padding:0 4px !important;height:13px !important;font-size:8pt !important;line-height:1.15}
+ body.print-report .tab-section .report-sheet.rf-sheet td.rf-l{font-weight:700}
+ body.print-report .tab-section .report-sheet.rf-sheet .a-tbl th{background:#f1f1f1 !important;color:#000 !important;border:1px solid #000 !important;font-size:8pt !important;padding:1px 3px !important;border-radius:0 !important}
+ body.print-report .tab-section .report-sheet.rf-sheet .a-tbl td{background:#fff !important;color:#000 !important;border:1px solid #000 !important;font-size:8pt !important;padding:1px 3px !important;border-radius:0 !important}
+ body.print-report .report-sheet.rf-sheet .rpt-trio{display:grid;gap:0;margin:4px 0;font-size:8pt}
+ body.print-report .report-sheet.rf-sheet .rpt-trio div{background:#fff !important;border:1px solid #000 !important;border-radius:0 !important;padding:0 4px !important;text-align:left}
+ body.print-report .report-sheet.rf-sheet .rf-bot{margin-top:auto}
+ body.print-report .report-sheet.rf-sheet .rf-sig{margin-top:auto}
+ body.print-report .report-sheet.rf-sheet .rf-top{height:auto}
+
+
+ body.print-report .report-sheet.rf-sheet table.rf-info tr{height:13px !important} body.print-report .report-sheet.rf-sheet table.rf-info td{line-height:1.1 !important;font-size:8pt !important} 
+.rf-top{aspect-ratio:1674/192}.rf-bot{aspect-ratio:1554/178}
+.rf-body table.mf-t{margin-top:4px}
+.rf-body table.mf-t td.v{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;width:18px;padding:0}
+.rf-body table.mf-t td.l{text-align:left;font-weight:400}
+.rf-body table.mf-t td.f{font-size:6.5pt !important}
+.rf-body table.vcf td,.rf-body table.vcf th{font-size:6pt !important;padding:0 2px !important;line-height:1.05}
+ body.print-report .report-sheet.rf-sheet .rf-body table.mf-t td,body.print-report .report-sheet.rf-sheet .rf-body table.mf-t th{white-space:nowrap;padding:0 3px !important;line-height:1.1 !important;height:12px !important;font-size:7.5pt !important}
+ body.print-report .report-sheet.rf-sheet .rf-body table.mf-t td.f{font-size:6.5pt !important} body.print-report .report-sheet.rf-sheet .rf-body table.vcf td,body.print-report .report-sheet.rf-sheet .rf-body table.vcf th{font-size:6pt !important;height:9px !important} 
+.vcf-h{font-size:6.5pt;font-weight:700;text-align:center;border:1px solid #000;border-bottom:none;padding:1px}
+ body.print-report .report-sheet.rf-sheet .rf-body table.mf-t:not(.vcf) td{white-space:normal !important} body.print-report .report-sheet.rf-sheet .rf-body table.mf-t td.v{white-space:nowrap !important} 
+.rf-body .gm-method{text-align:center;font-size:9pt;margin:6px 0}
+.rf-body table.gm-t,.rf-body table.gm-t2,.rf-body table.gm-t3{margin-top:6px;border-collapse:collapse;width:100%}
+.rf-body table.gm-t td.l,.rf-body table.gm-t2 td.l,.rf-body table.gm-t3 td.l{text-align:left}
+.rf-body table.gm-t td.r{width:18%;text-align:center}
+.rf-body table.gm-t3 td.f{font-size:8pt}
+.rf-body .ex-h{text-align:center;font-weight:700;font-size:10pt;margin:6px 0 2px}
+.rf-body table.ex-t,.rf-body table.ex-s{margin-top:4px;border-collapse:collapse;width:100%}
+.rf-body table.ex-t td.l{text-align:left}.rf-body table.ex-t td.r{width:22%;text-align:center}
+.rf-body .ex-chart{display:block;width:100%;height:auto}
+.rf-body .ex-chartbox{border:1px solid #000;padding:3px 4px;box-sizing:border-box;width:100%}
+
+.rf-body table.mf-fx{table-layout:fixed;width:100%}
+.rf-body table.vcf{table-layout:auto;width:100%;margin-top:0}
+.rf-body table.vcf th{white-space:nowrap}
+.rf-body .vcf-h{font-size:8pt}
+body.print-report .tab-section::before,body.print-report .tab-section::after,body.print-report .report-sheet::before,body.print-report .report-sheet::after{display:none !important;content:none !important}
+
+.rf-body .ex-src{font-size:6.5pt;margin-top:1px}
+
+/* v12: fill the A4 page: font and row padding grow with the free space (set by rptform.js fit) */
+body.print-report .tab-section .report-sheet.rf-sheet .rf-body .a-tbl td,body.print-report .tab-section .report-sheet.rf-sheet .rf-body .a-tbl th{padding-top:var(--rf-pad,1px) !important;padding-bottom:var(--rf-pad,1px) !important;font-size:calc(8pt + var(--rf-f,0pt)) !important}
+body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t td,body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t th{height:auto !important;font-size:calc(7.5pt + var(--rf-f,0pt)) !important}
+body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t td.f{font-size:calc(6.5pt + var(--rf-f,0pt)) !important}
+body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.vcf td,body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.vcf th{font-size:calc(6pt + var(--rf-f,0pt)) !important;height:auto !important}
+
+.rf-body .ex-hc{break-before:page;page-break-before:always;margin-top:0}
+body.print-report .tab-section .report-sheet.rf-sheet .rf-remarks{margin-top:14px}
+
+body.print-report .tab-section .report-sheet.rf-sheet .rf-body table.mf-t.vcf th{font-size:calc(6pt + var(--rf-f,0pt)) !important}
+
+.report-sheet .gr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.report-sheet .gr-t{font-weight:700;font-size:.7rem;text-align:center;margin-bottom:2px}
+.report-sheet .gr-tb{font-size:.62rem;margin-bottom:3px}.report-sheet .gr-tb th,.report-sheet .gr-tb td{padding:1px 3px;text-align:center}
+.report-sheet .gr-rec{margin-top:8px;font-size:.8rem}.report-sheet .gr-rec table{width:60%}
+.report-sheet .gr-oac{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:8px 0}.report-sheet .gr-oact{width:auto;min-width:120px}

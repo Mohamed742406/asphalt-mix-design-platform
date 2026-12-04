@@ -3,7 +3,7 @@
 const K = window.ASPH_CORE, g = id => document.getElementById(id);
 const row = () => ({ id:'', layer:'', loc:'', method:'tape', t:['','','',''], gmbm:'d2726', A:'', B:'', C:'', D:'', E:'', F:'', bathT:'', area:'', fail:false });
 const d36blank = () => ({ lotL:'', lotW:'', n:'3', mode:'simple', rL:[], rW:[] });
-const blank = () => ({ project:'', sample:'', date:'', tester:'', gmm:'', gmbT:'', cmin:'', cmax:'', tdes:'', ttolMinus:'', ttolPlus:'', tmin:'', rows:[row(),row()], d3665:d36blank() });
+const blank = () => ({ project:'', sample:'', date:'', tester:'', gmm:'', gmbT:'', cmin:'', cmax:'', tdes:'', ttolMinus:'', ttolPlus:'', tmin:'', view:'rows', rows:[row(),row()], d3665:d36blank() });
 let S = blank();
 const r = (v,d) => v == null || !isFinite(v) ? '-' : v.toFixed(d);
 const sig = (v,n) => v == null || !isFinite(v) ? '-' : Number(v.toPrecision(n));
@@ -64,7 +64,7 @@ function html(){
   <div class="section-card p-6 mb-6"><div class="a-grid" id="co_top"></div></div>
   <div class="section-card p-6 mb-6">
    <div class="a-note">أعمدة الكتل حسب طريقة Gmb لكل كور — D2726: A جاف، B SSD، C تحت الماء. D1188: A جاف، D مغلف هواء، E مغلف ماء، F معامل البارافيلم (B وC اختياريان للامتصاص 7.2)، وحمام °م للتصحيح (10.3). D6752: A جاف، B مغلق، C بعد فتح الكيس، E مغلق ماء، F = FT معامل الكيس.</div>
-   <div class="no-print mb-2"><button class="tb-btn" onclick="COR.add()">+ كور</button></div><div style="overflow-x:auto"><table class="a-tbl" id="co_tbl"></table></div><div id="co_msg"></div></div>
+   <div class="no-print mb-2"><button class="tb-btn" onclick="COR.add()">+ كور</button><span class="view-toggle"><button class="tb-btn" id="co_vrows" onclick="COR.view('rows')">صفوف</button><button class="tb-btn" id="co_vcols" onclick="COR.view('cols')">عمود لكل كور</button></span></div><div style="overflow-x:auto"><table class="a-tbl" id="co_tbl"></table></div><div id="co_msg"></div></div>
   <div class="section-card p-6 mb-6"><div style="overflow-x:auto"><table class="a-tbl" id="co_avg"></table></div><div class="a-note" id="co_eq"></div></div>
   <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold mb-2">تحديد مواقع الكورات عشوائيًا — Random Core Locations (D3665)</h3><div id="co_d36"></div></div>
   <div class="report-sheet" id="co_rpt"></div>`;
@@ -113,12 +113,34 @@ function d36report(c){
 function top(){
   const f = (k,l,t) => `<div><label>${l}</label><input ${t||'type="number" step="any"'} value="${esc(S[k])}" onchange="COR.set('${k}',this.value)"></div>`;
   g('co_top').innerHTML = f('project','المشروع','type="text"') + f('sample','رقم العينة','type="text"') + f('date','التاريخ','type="date"') + f('tester','فحص بواسطة','type="text"') +
-    f('gmm','Gmm للخلطة (D2041)') + f('gmbT','Gmb المستهدف (اختياري)') + f('cmin','دمك أدنى % (من المواصفة)') + f('cmax','دمك أقصى % (إن وجد)') +
+    f('gmm','Gmm للخلطة (D2041)') + `<div style="align-self:end"><button class="tb-btn" onclick="COR.syncGmm()">سحب Gmm من تبويب Gmm</button></div>` + f('gmbT','Gmb المستهدف (اختياري)') + f('cmin','دمك أدنى % (من المواصفة)') + f('cmax','دمك أقصى % (إن وجد)') +
     f('tdes','سمك التصميم (مم)') + f('ttolMinus','تسامح سالب (مم)') + f('ttolPlus','تسامح موجب (مم)') + f('tmin','سمك أدنى مطلق (مم)');
 }
 function tables(){
   const L = lim(), cs = S.rows.map(calcRow);
   const inp = (i,k,t) => `<td><input ${t||'type="number" step="any"'} value="${esc(S.rows[i][k])}" onchange="COR.row(${i},'${k}',this.value)"></td>`;
+  if (S.view === 'cols') {
+    const rIn = (label,k,t) => `<tr><th class="rowh">${label}</th>${S.rows.map((x,i)=>inp(i,k,t)).join('')}</tr>`;
+    const rCalc = (label,fn) => `<tr><th class="rowh">${label}</th>${S.rows.map((x,i)=>`<td class="calc">${fn(cs[i],x)}</td>`).join('')}</tr>`;
+    const mSel = (label,k,opts) => `<tr><th class="rowh">${label}</th>${S.rows.map((x,i)=>`<td><select onchange="COR.row(${i},'${k}',this.value,1)">${opts.map(a=>`<option value="${a[0]}"${(k==='gmbm'?(x.gmbm||'d2726'):x[k])===a[0]?' selected':''}>${a[1]}</option>`).join('')}</select></td>`).join('')}</tr>`;
+    g('co_tbl').classList.add('cols-view');
+    g('co_tbl').innerHTML = `<thead><tr><th class="rowh">البند</th>${S.rows.map((x,i)=>`<th>كور ${i+1}</th>`).join('')}</tr></thead><tbody>` +
+     rIn('رقم الكور','id','type="text"') + rIn('الطبقة','layer','type="text"') + rIn('الموقع','loc','type="text"') +
+     mSel('طريقة قياس السمك (7.2)','method',[['tape','شريط/مسطرة/كاليبر (6.2)'],['jig','جيج (6.3)'],['volarea','حجم ÷ مساحة (6.4)']]) +
+     [0,1,2,3].map(k=>`<tr><th class="rowh">سمك ${k+1} (مم)</th>${S.rows.map((x,i)=>`<td><input type="number" step="any" ${x.method==='volarea'?'disabled style="background:#e5e7eb"':''} value="${esc(x.t[k])}" onchange="COR.t(${i},${k},this.value)"></td>`).join('')}</tr>`).join('') +
+     `<tr><th class="rowh">المساحة سم2 (طريقة B)</th>${S.rows.map((x,i)=>`<td><input type="number" step="any" ${x.method==='volarea'?'':'disabled style="background:#e5e7eb"'} value="${esc(x.area)}" onchange="COR.row(${i},'area',this.value)"></td>`).join('')}</tr>` +
+     mSel('طريقة Gmb','gmbm',[['d2726','D2726'],['d1188','D1188'],['d6752','D6752']]) +
+     rIn('A جاف','A') + rIn('B','B') + rIn('C','C') + rIn('D مغلف هواء','D') + rIn('E مغلف ماء','E') + rIn('F/FT','F') + rIn('حمام °م','bathT') +
+     rCalc('السمك (مم)',(c)=>`${r(c.t,0)} ${tag(okT(c.t==null?null:Math.round(c.t),L))}`) +
+     rCalc('Gmb',(c)=>gmbDisp(c,K.d2726.gmbDp)) +
+     rCalc('الكثافة كجم/م3',(c)=>sig(c.dens,K.d2726.densitySig)) +
+     rCalc('امتصاص %',(c)=>r(c.abs,1)) +
+     rCalc('الدمك %Gmm',(c)=>`${r(c.pct,1)} ${tag(okPct(c.pct,L))}`) +
+     rCalc('Va %',(c)=>r(c.va,1)) +
+     rCalc('الدمك على المستهدف %',(c)=>r(c.tgt,1)) +
+     `<tr class="no-print"><th class="rowh"></th>${S.rows.map((x,i)=>`<td><button class="tb-btn warn" onclick="COR.del(${i})">×</button></td>`).join('')}</tr>` + '</tbody>';
+  } else {
+  g('co_tbl').classList.remove('cols-view');
   g('co_tbl').innerHTML = `<thead><tr><th>#</th><th>رقم الكور</th><th>الطبقة</th><th>الموقع</th><th>طريقة قياس السمك (7.2)</th><th>سمك 1 (مم)</th><th>2</th><th>3</th><th>4</th><th>المساحة سم2 (طريقة B)</th><th>طريقة Gmb</th><th>A جاف</th><th>B</th><th>C</th><th>D مغلف هواء</th><th>E مغلف ماء</th><th>F/FT</th><th>حمام °م</th><th>السمك (مم)</th><th>Gmb</th><th>الكثافة كجم/م3</th><th>امتصاص %</th><th>الدمك %Gmm</th><th>Va %</th><th>الدمك على المستهدف %</th><th class="no-print"></th></tr></thead><tbody>` +
    S.rows.map((x,i)=>{ const c = cs[i]; return `<tr><td>${i+1}</td>${inp(i,'id','type="text"')}${inp(i,'layer','type="text"')}${inp(i,'loc','type="text"')}<td><select onchange="COR.row(${i},'method',this.value,1)">${[['tape','شريط/مسطرة/كاليبر (6.2)'],['jig','جيج (6.3)'],['volarea','حجم ÷ مساحة (6.4)']].map(a=>`<option value="${a[0]}"${x.method===a[0]?' selected':''}>${a[1]}</option>`).join('')}</select></td>` +
    [0,1,2,3].map(k=>`<td><input type="number" step="any" ${x.method==='volarea'?'disabled style="background:#e5e7eb"':''} value="${esc(x.t[k])}" onchange="COR.t(${i},${k},this.value)"></td>`).join('') +
@@ -126,6 +148,8 @@ function tables(){
    `<td><select onchange="COR.row(${i},'gmbm',this.value,1)">${[['d2726','D2726'],['d1188','D1188'],['d6752','D6752']].map(a=>`<option value="${a[0]}"${(x.gmbm||'d2726')===a[0]?' selected':''}>${a[1]}</option>`).join('')}</select></td>` +
    inp(i,'A') + inp(i,'B') + inp(i,'C') + inp(i,'D') + inp(i,'E') + inp(i,'F') + inp(i,'bathT') +
    `<td class="calc">${r(c.t,0)} ${tag(okT(c.t==null?null:Math.round(c.t),L))}</td><td class="calc">${gmbDisp(c,K.d2726.gmbDp)}${c.kNote?`<div class="a-note">${c.kNote}</div>`:''}</td><td class="calc">${sig(c.dens,K.d2726.densitySig)}</td><td class="calc">${r(c.abs,1)}</td><td class="calc">${r(c.pct,1)} ${tag(okPct(c.pct,L))}</td><td class="calc">${r(c.va,1)}</td><td class="calc">${r(c.tgt,1)}</td><td class="no-print"><button class="tb-btn warn" onclick="COR.del(${i})">×</button></td></tr>`; }).join('') + '</tbody>';
+  }
+  const vr = g('co_vrows'), vc = g('co_vcols'); if (vr) vr.classList.toggle('on', S.view !== 'cols'); if (vc) vc.classList.toggle('on', S.view === 'cols');
   const w = []; cs.forEach((c,i)=>c.warn.forEach(t=>w.push(`كور ${i+1}: ${t}`)));
   g('co_msg').innerHTML = w.map(t=>`<div class="a-warn">${esc(t)}</div>`).join('') + `<div class="a-note">${K.d3549.accept}. السمك يُعرض لأقرب ${K.d3549.roundMm} مم (${K.d3549.roundSrc}) والحساب الداخلي بدقته الكاملة. الجيج يجب أن يطابق الطريقة 6.2 ضمن ±${K.d3549.jigTolCm} سم (${K.d3549.jigSrc}). الدقة (D3549 بند 8) معلومة فقط وليست حد قبول.</div>`;
   const a = { t:avg(cs.map(c=>c.t)), gmb:avg(cs.map(c=>c.gmb)), dens:avg(cs.map(c=>c.dens)), pct:avg(cs.map(c=>c.pct)), va:avg(cs.map(c=>c.va)), tgt:avg(cs.map(c=>c.tgt)) };
@@ -148,7 +172,7 @@ function report({L,cs,a}, c36){
 }
 function all(){ top(); const c = tables(); const c36 = d36render(); report(c, c36); saveTab('Core'); }
 function mount(){ g('sectionCore').innerHTML = html(); all(); }
-window.COR = { set(k,v){ S[k]=v; all(); }, row(i,k,v){ S.rows[i][k]=v; all(); }, t(i,k,v){ S.rows[i].t[k]=v; all(); }, add(){ S.rows.push(row()); all(); }, del(i){ if (S.rows.length>1) S.rows.splice(i,1); all(); },
+window.COR = { view(v){ S.view = v === 'cols' ? 'cols' : 'rows'; all(); }, syncGmm(){ const v = window.GMM_FINAL && window.GMM_FINAL(); if (v==null) { alert('لا توجد نتيجة Gmm في تبويب Gmm بعد.'); return; } S.gmm = String(Number(v.toFixed(3))); all(); }, set(k,v){ S[k]=v; all(); }, row(i,k,v){ S.rows[i][k]=v; all(); }, t(i,k,v){ S.rows[i].t[k]=v; all(); }, add(){ S.rows.push(row()); all(); }, del(i){ if (S.rows.length>1) S.rows.splice(i,1); all(); },
   d36(k,v){ S.d3665[k]=v; all(); }, rn(i,wh,v){ S.d3665[wh][i]=v; all(); },
   genRand(){ const n = parseInt(S.d3665.n,10) || 0; const rr = () => (Math.floor(Math.random()*9999)+1)/10000;
     S.d3665.rL = Array.from({length:n}, rr); S.d3665.rW = Array.from({length:n}, rr); all(); } };
