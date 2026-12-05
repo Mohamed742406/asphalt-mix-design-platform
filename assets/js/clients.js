@@ -7,14 +7,45 @@ const HDR = ['consultant','contractor','location','permit','source','plant']; /*
 const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const en = () => window.I18N && I18N.lang === 'en';
 const T = (a, e) => en() ? e : a;
-function load(){ let o; try { o = JSON.parse(localStorage.getItem(LS)); } catch(e){} o = o && typeof o === 'object' ? o : {}; o.list = Array.isArray(o.list) ? o.list : []; o.active = o.active || ''; return o; }
+function norm(o){ o = o && typeof o === 'object' ? o : {}; o.list = Array.isArray(o.list) ? o.list : []; o.active = o.active || ''; o.at = o.at || ''; o.activeAt = o.activeAt || o.at || ''; o.gone = (o.gone && typeof o.gone === 'object') ? o.gone : {}; o.list.forEach(c => { c.at = c.at || o.at || ''; }); return o; }
+function load(){ let o; try { o = JSON.parse(localStorage.getItem(LS)); } catch(e){} return norm(o); }
 let DB = load(), sel = '';
 const SY = () => (typeof ELKSYNC !== 'undefined' ? ELKSYNC : null);
 let _pt = null;
 function sMsg(t){ const m = document.getElementById('clSync'); if (m) m.textContent = t; }
-function save(noPush){ DB.at = noPush ? (DB.at || '') : new Date().toISOString(); try { localStorage.setItem(LS, JSON.stringify(DB)); } catch(e){}
-  if (!noPush) { clearTimeout(_pt); _pt = setTimeout(() => { const y = SY(); if (y && y.loggedIn()) y.pushClients(DB).then(ok => sMsg(ok ? T('تم الحفظ ورفعه لحساب Google.','Saved and uploaded to your Google account.') : T('تم الحفظ على هذا الجهاز.','Saved on this device.')), () => sMsg(T('تعذر الرفع: سيُعاد عند الحفظ التالي.','Upload failed: it will retry on the next save.'))); else sMsg(T('تم الحفظ على هذا الجهاز (سجّل الدخول ليتزامن).','Saved on this device (sign in to sync).')); }, 800); } }
-function pullRemote(){ const y = SY(); if (!y || !y.loggedIn()) return; y.pullClients().then(o => { if (o && Array.isArray(o.list) && (o.at || '') > (DB.at || '')) { DB = { list: o.list, active: o.active || '', at: o.at || '' }; save(true); panel(); sMsg(T('تم تحميل سجل العملاء من حساب Google.','Client registry loaded from your Google account.')); } else if (o && DB.list.length && (DB.at || '') > (o.at || '')) { y.pushClients(DB).catch(()=>{}); } else if (!o && DB.list.length) { y.pushClients(DB).catch(()=>{}); } }, () => {}); }
+const nowIso = () => new Date().toISOString();
+const keyOf = c => JSON.stringify(Object.assign({}, c, { at: 0 }));
+/* ما يُرفع: العملاء المسمّون أو اللي لهم اختبارات فقط (لا نرفع عميلًا فاضيًا) */
+function payload(){ return { list: DB.list.filter(c => c.name || (c.tests || []).length), active: DB.list.some(c => c.id === DB.active && (c.name || (c.tests||[]).length)) ? DB.active : '', activeAt: DB.activeAt || '', gone: DB.gone, at: DB.at || '' }; }
+const pkey = p => JSON.stringify({ l: p.list.map(c => [c.id, c.at, keyOf(c)]).sort(), a: p.active, aa: p.activeAt, g: p.gone });
+/* دمج بالعميل: الأحدث لكل عميل يكسب، وما يضيع عميل من جهاز لما يرفع جهاز آخر، والحذف بعلامة */
+function merge(remote){
+  const r = norm(JSON.parse(JSON.stringify(remote || {}))); let changed = false;
+  Object.keys(r.gone).forEach(id => { if ((r.gone[id] || '') > (DB.gone[id] || '')) { DB.gone[id] = r.gone[id]; changed = true; } });
+  r.list.forEach(rc => { const lc = DB.list.find(x => x.id === rc.id), g = DB.gone[rc.id];
+    if (g && g >= (rc.at || '')) return;
+    if (!lc) { DB.list.push(rc); changed = true; }
+    else if ((rc.at || '') > (lc.at || '')) { DB.list[DB.list.indexOf(lc)] = rc; changed = true; } });
+  DB.list = DB.list.filter(c => { const g = DB.gone[c.id]; if (g && g >= (c.at || '')) { changed = true; return false; } return true; });
+  if ((r.activeAt || '') > (DB.activeAt || '')) { if (r.active === '' || DB.list.some(c => c.id === r.active)) { if (DB.active !== r.active) changed = true; DB.active = r.active; } DB.activeAt = r.activeAt; }
+  if (changed) { const ac = active(); if (ac) try { applyClient(ac); } catch(e){} }
+  return changed;
+}
+function persist(){ try { localStorage.setItem(LS, JSON.stringify(DB)); } catch(e){} }
+let _busy = false;
+function syncNow(manual){
+  const y = SY(); if (!y || !y.loggedIn()) { if (manual) sMsg(T('غير مسجّل الدخول: السجل على هذا الجهاز.','Not signed in: the registry is on this device only.')); return Promise.resolve(); }
+  if (_busy) return Promise.resolve(); _busy = true;
+  return y.pullClients().then(remote => {
+    const rp = remote ? payload.call(null) && (function(){ const r = norm(JSON.parse(JSON.stringify(remote))); return { list: r.list.filter(c => c.name || (c.tests||[]).length), active: r.active, activeAt: r.activeAt, gone: r.gone }; })() : null;
+    const ch = remote ? merge(remote) : false; persist(); if (ch) { panel(); sMsg(T('تم تحميل سجل العملاء من حساب Google.','Client registry loaded from your Google account.')); }
+    const mine = payload();
+    if (!rp || pkey(mine) !== pkey(rp)) return y.pushClients(mine).then(ok => { if (ok && (!ch || manual)) sMsg(T('تم الحفظ ورفعه لحساب Google.','Saved and uploaded to your Google account.')); });
+    else if (manual && !ch) sMsg(T('السجل محدّث ومتطابق مع حساب Google.','The registry is up to date with your Google account.'));
+  }).catch(() => sMsg(T('تعذرت المزامنة: سيُعاد المحاولة عند الحفظ التالي أو "مزامنة الآن".','Sync failed: it will retry on the next save or "Sync now".'))).then(() => { _busy = false; });
+}
+function save(){ DB.at = nowIso(); persist(); clearTimeout(_pt); _pt = setTimeout(() => { const y = SY(); if (y && y.loggedIn()) syncNow(false); else sMsg(T('تم الحفظ على هذا الجهاز (سجّل الدخول ليتزامن).','Saved on this device (sign in to sync).')); }, 800); }
+function pullRemote(){ return syncNow(false); }
 const tabs = () => ASPH_TABS.filter(t => t !== 'Home');
 const tabName = t => { const e = document.querySelector('#tab' + t + ' .sb-label'); return e ? e.textContent.trim() : t; };
 const isDone = t => { try { const h = TAB_HOOKS[t]; return !!(h && h.isDone && h.isDone()); } catch(e){ return false; } };
@@ -48,8 +79,9 @@ function panel(){
   if (!box) { box = document.createElement('div'); box.id = 'clPanel'; box.className = 'section-card p-6 mb-6 no-print'; const ref = document.getElementById('labPanel'); home.insertBefore(box, ref || null); }
   box.innerHTML = `<h3 class="text-lg font-bold text-gray-800 mb-2">${T('سجل العملاء والاختبارات المطلوبة','Client registry and required tests')}</h3>
    <p class="a-note mb-2">${T('سجّل كل عميل مرة واحدة ببيانات مشروعه، واختر الاختبارات التي يريدها. عند تفعيل العميل، تدخل بياناته في رأس التقارير ويطبع التقرير الموحد الاختبارات المختارة فقط.','Register each client once with the project data and pick the tests the client needs. When a client is active, its data fills the report header and the unified report prints the selected tests only.')}</p>
-   <div class="a-note mb-2">${T('العميل النشط: ','Active client: ')}<span id="clActive"></span></div><div class="a-note mb-2" id="clSync">${SY() && SY().loggedIn() ? T('مسجّل الدخول: السجل يتزامن مع حساب Google على أي جهاز.','Signed in: the registry syncs with your Google account on any device.') : T('غير مسجّل الدخول: السجل على هذا الجهاز حتى تسجّل الدخول.','Not signed in: the registry stays on this device until you sign in.')}</div>
+   <div class="a-note mb-2">${T('العميل النشط: ','Active client: ')}<span id="clActive"></span></div><button class="tb-btn mb-2" id="clSyncBtn">${T("مزامنة الآن","Sync now")}</button><div class="a-note mb-2" id="clSync">${SY() && SY().loggedIn() ? T('مسجّل الدخول: السجل يتزامن مع حساب Google على أي جهاز.','Signed in: the registry syncs with your Google account on any device.') : T('غير مسجّل الدخول: السجل على هذا الجهاز حتى تسجّل الدخول.','Not signed in: the registry stays on this device until you sign in.')}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tb-btn" onclick="CLIENTS.open()">${T('فتح سجل العملاء','Open client registry')}</button>${active() ? `<button class="tb-btn" onclick="CLIENTS.printActive()">${T('طباعة تقرير العميل النشط','Print active client report')}</button><button class="tb-btn warn" onclick="CLIENTS.deactivate()">${T('إلغاء تفعيل العميل','Deactivate client')}</button>` : ''}</div>`;
+  const sb = box.querySelector('#clSyncBtn'); if (sb) sb.onclick = () => { sMsg(T('جارٍ المزامنة...','Syncing...')); syncNow(true); };
   dim();
 }
 function modal(){
@@ -72,28 +104,28 @@ function modal(){
     <h3 style="font-weight:800;margin-bottom:8px">${T('سجل العملاء','Client registry')}</h3>
     <div style="display:grid;grid-template-columns:220px 1fr;gap:14px"><div><button class="tb-btn" id="clNew" style="width:100%;margin-bottom:8px">${T('+ عميل جديد','+ New client')}</button>${listHtml}</div><div>${form}</div></div>
     <div style="margin-top:12px"><button class="tb-btn warn" id="clClose">${T('إغلاق','Close')}</button></div></div>`;
-  const collect = () => { const k = cur(); if (!k) return; d.querySelectorAll('[data-f]').forEach(i => { if (!i.disabled) k[i.dataset.f] = i.value.trim(); }); d.querySelectorAll('[data-s]').forEach(i => { k[i.dataset.s] = i.checked; }); k.tests = [...d.querySelectorAll('[data-t]')].filter(i => i.checked).map(i => i.dataset.t); };
+  const collect = () => { const k = cur(); if (!k) return; const before = keyOf(k); d.querySelectorAll('[data-f]').forEach(i => { if (!i.disabled) k[i.dataset.f] = i.value.trim(); }); d.querySelectorAll('[data-s]').forEach(i => { k[i.dataset.s] = i.checked; }); k.tests = [...d.querySelectorAll('[data-t]')].filter(i => i.checked).map(i => i.dataset.t); if (keyOf(k) !== before) k.at = nowIso(); };
   d.querySelector('#clClose').onclick = () => { collect(); save(); d.remove(); panel(); };
-  d.querySelector('#clNew').onclick = () => { collect(); const id = 'c' + Date.now().toString(36); DB.list.push({ id, name: '', project: '', tests: [] }); sel = id; save(); modal(); };
+  d.querySelector('#clNew').onclick = () => { collect(); const id = 'c' + Date.now().toString(36); DB.list.push({ id, name: '', project: '', tests: [], at: nowIso() }); sel = id; persist(); modal(); };
   d.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { collect(); save(); sel = b.dataset.sel; modal(); });
   d.querySelectorAll('[data-s]').forEach(i => i.onchange = () => { collect(); save(); modal(); });
   d.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { d.querySelectorAll('[data-t]').forEach(i => { i.checked = b.dataset.all === '1' || (b.dataset.all === 'done' && isDone(i.dataset.t)); }); });
   d.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { collect(); const k = cur(); if (!k) return; const a = b.dataset.act;
-    if (a === 'del') { if (!confirm(T('حذف هذا العميل؟ لا يتأثر أي اختبار.','Delete this client? No test data is affected.'))) return; DB.list = DB.list.filter(x => x.id !== k.id); if (DB.active === k.id) DB.active = ''; sel = ''; save(); modal(); panel(); return; }
+    if (a === 'del') { if (!confirm(T('حذف هذا العميل؟ لا يتأثر أي اختبار.','Delete this client? No test data is affected.'))) return; DB.gone[k.id] = nowIso(); DB.list = DB.list.filter(x => x.id !== k.id); if (DB.active === k.id) { DB.active = ''; DB.activeAt = nowIso(); } sel = ''; save(); modal(); panel(); return; }
     if (!k.name) { alert(T('اكتب اسم العميل أولًا.','Enter the client name first.')); return; }
-    if (a === 'activate' || a === 'print') { DB.active = k.id; applyClient(k); }
+    if (a === 'activate' || a === 'print') { if (DB.active !== k.id) { DB.active = k.id; DB.activeAt = nowIso(); } applyClient(k); }
     save(); if (a === 'print') { d.remove(); panel(); CLIENTS.printActive(); return; } modal(); panel(); });
   if (window.applyLang && en()) try { applyLang(); } catch(e){}
 }
 window.CLIENTS = {
-  open(){ DB = load(); if (!sel || !cur()) sel = DB.active || (DB.list[0] && DB.list[0].id) || ''; modal(); },
-  deactivate(){ const a = active(); if (a) { try { const lib = PROJ_LIB.get(), P = lib.P; Object.keys(P.tabSel).forEach(t => { if (P.tabSel[t] === 'cl_' + a.id) delete P.tabSel[t]; }); PROJ_LIB.set({ P }); } catch(e){} } DB.active = ''; save(); panel(); },
+  open(){ syncNow(false); if (!sel || !cur()) sel = DB.active || (DB.list[0] && DB.list[0].id) || ''; modal(); },
+  deactivate(){ const a = active(); if (a) { try { const lib = PROJ_LIB.get(), P = lib.P; Object.keys(P.tabSel).forEach(t => { if (P.tabSel[t] === 'cl_' + a.id) delete P.tabSel[t]; }); PROJ_LIB.set({ P }); } catch(e){} } DB.active = ''; DB.activeAt = nowIso(); save(); panel(); },
   printActive(){ const a = active(); if (!a) return; if (!(a.tests || []).length) { alert(T('لم تُحدَّد اختبارات لهذا العميل.','No tests are selected for this client.')); return; } printUnified(a.tests); },
-  active, get: () => DB, pull: pullRemote, set: o => { if (o && Array.isArray(o.list)) { DB = { list: o.list, active: o.active || '', at: o.at || '' }; save(true); panel(); } },
+  active, get: () => DB, pull: pullRemote, set: o => { if (o && Array.isArray(o.list)) { merge(o); persist(); panel(); } }, sync: () => syncNow(true),
   missing(list){ return (list || []).filter(t => !isDone(t)); },
   refresh: panel
 };
-window.CLIENT_REG = { get: () => load(), set: o => window.CLIENTS.set(o) };
+window.CLIENT_REG = { get: () => payload(), set: o => window.CLIENTS.set(o) };
 document.addEventListener('DOMContentLoaded', panel);
 if (document.readyState !== 'loading') setTimeout(panel, 0);
 /* قائمة الجانب تتغير عند تغيير اللغة/البروفايل: نعيد التعتيم */
@@ -103,5 +135,7 @@ window.addEventListener('load', () => setTimeout(panel, 500));
   wr(); window.addEventListener('load', wr); })();
 
 (function(){ let was = null; const chk = () => { const y = (typeof ELKSYNC !== 'undefined' ? ELKSYNC : null); if (!y) return; const now = !!y.loggedIn(); if (now !== was) { was = now; if (now) CLIENTS.pull(); CLIENTS.refresh(); } };
-  window.addEventListener('load', () => { setTimeout(chk, 700); setInterval(chk, 3000); }); })();
+  window.addEventListener('load', () => { setTimeout(chk, 700); setInterval(chk, 3000); });
+  const again = () => { const y = (typeof ELKSYNC !== 'undefined' ? ELKSYNC : null); if (y && y.loggedIn() && !document.hidden) CLIENTS.pull(); };
+  document.addEventListener('visibilitychange', again); window.addEventListener('focus', again); setInterval(again, 60000); })();
 new MutationObserver(() => setTimeout(() => { try { CLIENTS.refresh(); } catch(e){} }, 120)).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });

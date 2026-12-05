@@ -33,6 +33,7 @@ const ELKSYNC = (function () {
       return firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
     }).then(r => { authSave({ refreshToken: r.user.refreshToken, email: r.user.email, uid: r.user.uid }); return r.user.email; });
   }
+  function ensureUid() { const au = store('asph_fb_auth'); if (!au || !au.rt || au.uid || !CFG.configured) return Promise.resolve(); return getToken().then(t => fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + CFG.apiKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: t }) })).then(r => r.json()).then(j => { const u = j.users && j.users[0]; if (u && u.localId) authSave({ uid: u.localId, email: u.email }); }).catch(() => {}); }
   function signOut() { localStorage.removeItem('asph_fb_auth'); _tok = null; }
 
   /* ---- Firestore REST ---- */
@@ -52,6 +53,9 @@ const ELKSYNC = (function () {
   /* ---- رفع: profiles (كل بروفايل ومصدره) + tests (حالة كل تبويب فيه بيانات) ---- */
   function pushAll(lab) {
     if (!CFG.configured) return Promise.reject(new Error('إعدادات Firebase غير مضبوطة'));
+    return ensureUid().then(() => pushAll2(lab));
+  }
+  function pushAll2(lab) {
     const au = store('asph_fb_auth') || {}, at = new Date().toISOString();
     const jobs = [];
     Object.values(ASPH_PROFILES).forEach(p => {
@@ -63,7 +67,7 @@ const ELKSYNC = (function () {
       jobs.push(putDoc('tests', (au.uid || 'x') + '_' + tab, { json: { stringValue: JSON.stringify(st) }, tab: { stringValue: tab }, profile: { stringValue: currentProfileId }, profileName: { stringValue: prof.nameAr || '' }, method: { stringValue: TAB_METHOD[tab] || tab }, ref: { stringValue: prof.refAr || '' }, lab: { stringValue: lab || '' }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } }));
     });
     if (window.PROJ_LIB) { jobs.push(putDoc('tests', (au.uid || 'x') + '_ProjLib', { json: { stringValue: JSON.stringify(window.PROJ_LIB.get()) }, tab: { stringValue: 'ProjLib' }, profile: { stringValue: currentProfileId }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } })); }
-    if (window.CLIENT_REG) { jobs.push(putDoc('tests', (au.uid || 'x') + '_ClientReg', { json: { stringValue: JSON.stringify(window.CLIENT_REG.get()) }, tab: { stringValue: 'ClientReg' }, profile: { stringValue: currentProfileId }, updatedAt: { stringValue: at } })); }
+    if (window.CLIENTS && window.CLIENTS.sync) { jobs.push(window.CLIENTS.sync().catch(() => {})); }
     if (window.DESIGN_LIB) { const prof = getProfile();
       jobs.push(putDoc('tests', (au.uid || 'x') + '_DesignLib', { json: { stringValue: JSON.stringify(window.DESIGN_LIB.get()) }, tab: { stringValue: 'DesignLib' }, profile: { stringValue: currentProfileId }, profileName: { stringValue: prof.nameAr || '' }, method: { stringValue: 'Materials' }, ref: { stringValue: prof.refAr || '' }, lab: { stringValue: lab || '' }, updatedAt: { stringValue: at }, by: { stringValue: au.e || '' } }));
     }
@@ -72,7 +76,10 @@ const ELKSYNC = (function () {
   /* ---- تنزيل: يحدّث البروفايلات من السحابة ثم حالات التبويبات الخاصة بهذا الحساب ---- */
   function pullAll() {
     if (!CFG.configured) return Promise.reject(new Error('إعدادات Firebase غير مضبوطة'));
-    const au = store('asph_fb_auth') || {}, out = { profiles: 0, tests: 0 };
+    return ensureUid().then(pullAll2);
+  }
+  function pullAll2() {
+    const au = store('asph_fb_auth') || {}, out = { profiles: 0, tests: 0, cloud: 0, mine: 0, others: 0 };
     return listDocs('profiles').then(docs => {
       docs.forEach(d => {
         try { const p = JSON.parse(sVal(d)); if (p && p.id && ASPH_PROFILES[p.id]) { ASPH_PROFILES[p.id] = p; out.profiles++; } } catch (e) {}
@@ -81,8 +88,9 @@ const ELKSYNC = (function () {
       return listDocs('tests');
     }).then(docs => {
       docs.forEach(d => {
-        const name = (d.name || '').split('/').pop(), tab = sField(d, 'tab');
-        if (!name.startsWith((au.uid || '∅') + '_')) return;
+        const name = (d.name || '').split('/').pop(), tab = sField(d, 'tab'); out.cloud++;
+        if (!name.startsWith((au.uid || '∅') + '_')) { out.others++; return; }
+        out.mine++;
         if (tab === 'ProjLib') { if (window.PROJ_LIB) { try { window.PROJ_LIB.set(JSON.parse(sVal(d))); out.tests++; } catch (e) {} } return; }
         if (tab === 'ClientReg') { if (window.CLIENT_REG) { try { window.CLIENT_REG.set(JSON.parse(sVal(d))); out.tests++; } catch (e) {} } return; }
         if (tab === 'DesignLib') { if (window.DESIGN_LIB) { try { window.DESIGN_LIB.set(JSON.parse(sVal(d))); out.tests++; } catch (e) {} } return; }
@@ -100,7 +108,7 @@ const ELKSYNC = (function () {
     const st = document.getElementById('syncStatus');
     host.innerHTML = '<h3 class="text-lg font-bold text-gray-800 mb-3">المزامنة السحابية — Firebase</h3>'
       + '<div class="text-sm text-gray-700 mb-2">المشروع: <bdi dir="ltr">' + esc(CFG.projectId || 'غير مضبوط') + '</bdi> · المجموعتان: <bdi dir="ltr">profiles</bdi> و <bdi dir="ltr">tests</bdi>. لا تُحفظ كلمة المرور؛ يُحفظ رمز الجلسة فقط.</div>'
-      + '<div class="a-note mb-3" id="syncAuthSt">' + (au.rt ? 'مسجّل: <bdi dir="ltr">' + esc(au.e || '') + '</bdi>' : 'غير مسجّل — المزامنة تحتاج تسجيل دخول المعمل') + '</div>'
+      + '<div class="a-note mb-3" id="syncAuthSt">' + (au.rt ? 'مسجّل: <bdi dir="ltr">' + esc(au.e || '') + '</bdi> · معرّف الحساب: <bdi dir="ltr">…' + esc(String(au.uid || '').slice(-5) || 'غير محفوظ، سجّل خروج ثم دخول') + '</bdi> · نسخة المنصة: <bdi dir="ltr">' + esc(window.ASPH_BUILD || '-') + '</bdi>' : 'غير مسجّل — المزامنة تحتاج تسجيل دخول المعمل') + '</div>'
       + (au.rt ? '' : '<div class="grid md:grid-cols-2 gap-2 mb-2 no-print"><input type="text" id="syncE" dir="ltr" placeholder="Email" autocomplete="username"><input type="password" id="syncP" dir="ltr" placeholder="Password" autocomplete="current-password"></div>')
       + '<div class="grid md:grid-cols-2 gap-2 mb-3 no-print"><input type="text" id="syncLab" placeholder="اسم المعمل / المستخدم (يُحفظ مع كل سجل)" value="' + esc(lab) + '"></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print">'
@@ -116,18 +124,20 @@ const ELKSYNC = (function () {
     if (b('syncInG')) b('syncInG').onclick = () => { if (!CFG.configured) return msg('إعدادات Firebase غير مضبوطة'); msg('جارٍ الدخول عبر Google...'); signInGoogle().then(() => renderPanel(), fail); };
     if (b('syncOut')) b('syncOut').onclick = () => { signOut(); renderPanel(); };
     if (b('syncPush')) b('syncPush').onclick = () => { msg('جارٍ الرفع...'); pushAll(labOf()).then(n => msg('تم الرفع: ' + n + ' سجلا (بروفايلات + تبويبات).'), fail); };
-    if (b('syncPull')) b('syncPull').onclick = () => { if (!confirm('سيُستبدل ما على هذا الجهاز بالنسخة السحابية لهذا الحساب. متابعة؟')) return; msg('جارٍ التنزيل...'); pullAll().then(o => { msg('تم التنزيل: ' + o.profiles + ' بروفايلا، ' + o.tests + ' تبويبا.'); }, fail); };
+    if (b('syncPull')) b('syncPull').onclick = () => { if (!confirm('سيُستبدل ما على هذا الجهاز بالنسخة السحابية لهذا الحساب. متابعة؟')) return; msg('جارٍ التنزيل...'); pullAll().then(o => { msg('تم التنزيل: ' + o.profiles + ' بروفايلا، ' + o.tests + ' تبويبا. (وثائق السحابة ' + o.cloud + '، لحسابك ' + o.mine + ')' + (o.mine === 0 ? (o.others > 0 ? ' تنبيه: فيه بيانات على السحابة تحت حساب (uid) مختلف عن هذا الجهاز. سجّل الدخول بنفس الطريقة (نفس Google أو نفس البريد) على الجهازين.' : ' تنبيه: لا توجد بيانات على السحابة. ارفع من الجهاز الأول أولا.') : '')); }, fail); };
   }
   function labDocId() { const au = store('asph_fb_auth') || {}; return au.rt ? (au.uid || 'x') + '_LabSet' : ''; }
   function pushLab(obj) { const id = labDocId(); if (!id || !CFG.configured) return Promise.resolve(false); const au = store('asph_fb_auth') || {};
     return putDoc('tests', id, { json: { stringValue: JSON.stringify(obj) }, tab: { stringValue: 'LabSet' }, updatedAt: { stringValue: new Date().toISOString() }, by: { stringValue: au.e || '' } }).then(() => true); }
   function pullLab() { const id = labDocId(); if (!id || !CFG.configured) return Promise.resolve(null);
     return getToken().then(t => fetch(docUrl('tests', id), { headers: { Authorization: 'Bearer ' + t } })).then(r => r.ok ? r.json() : null).then(d => { try { return d ? JSON.parse(sVal(d)) : null; } catch (e) { return null; } }); }
-  function clientDocId() { const au = store('asph_fb_auth') || {}; return au.rt ? (au.uid || 'x') + '_ClientReg' : ''; }
-  function pushClients(obj) { const id = clientDocId(); if (!id || !CFG.configured) return Promise.resolve(false); const au = store('asph_fb_auth') || {};
+  function clientDocId() { const au = store('asph_fb_auth') || {}; return au.rt && au.uid ? au.uid + '_ClientReg' : ''; }
+  function pushClients(obj) { return ensureUid().then(() => pushClients2(obj)); }
+  function pushClients2(obj) { const id = clientDocId(); if (!id || !CFG.configured) return Promise.resolve(false); const au = store('asph_fb_auth') || {};
     return putDoc('tests', id, { json: { stringValue: JSON.stringify(obj) }, tab: { stringValue: 'ClientReg' }, profile: { stringValue: (typeof currentProfileId !== 'undefined' ? currentProfileId : '') }, updatedAt: { stringValue: new Date().toISOString() }, by: { stringValue: au.e || '' } }).then(() => true); }
-  function pullClients() { const id = clientDocId(); if (!id || !CFG.configured) return Promise.resolve(null);
+  function pullClients() { return ensureUid().then(pullClients2); }
+  function pullClients2() { const id = clientDocId(); if (!id || !CFG.configured) return Promise.resolve(null);
     return getToken().then(t => fetch(docUrl('tests', id), { headers: { Authorization: 'Bearer ' + t } })).then(r => r.ok ? r.json() : null).then(d => { try { return d ? JSON.parse(sVal(d)) : null; } catch (e) { return null; } }); }
-  return { pushClients, pullClients, pushLab, pullLab, loggedIn: () => !!(store('asph_fb_auth') || {}).rt, getToken, renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
+  return { ensureUid, pushClients, pullClients, pushLab, pullLab, loggedIn: () => !!(store('asph_fb_auth') || {}).rt, getToken, renderPanel, pushAll, pullAll, signInEmail, signInGoogle, signOut, cfg: CFG, _store: store };
 })();
 document.addEventListener('DOMContentLoaded', () => ELKSYNC.renderPanel());
