@@ -79,7 +79,7 @@ function report(c){
    ${RE.trio(K.edition + ' — Theoretical Maximum Specific Gravity', [...new Set(S.rows.map(r=>({bowlWater:'10.1.1 Eq. 1',bowlAir:'10.1.2 Eq. 2',flask:'10.1.3 Eq. 3'}[r.proc])))].join(', ') + ', ' + K.report.src + (S.sec11?', '+K.surfaceDry.src:''))}
    <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div><div>Tested by: ${esc(S.tester)||'-'}</div><div>Number of determinations: ${S.rows.length}</div></div>
    <table class="a-tbl"><thead><tr><th>#</th><th>Procedure</th><th>A (g)</th><th>Gmm</th></tr></thead><tbody>${S.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${proc[r.proc]}</td><td>${esc(r.A)||'-'}</td><td>${c.rs[i].gmm!=null?c.rs[i].gmm.toFixed(K.report.dp):'-'}</td></tr>`).join('')}</tbody></table>
-   <p><b>${c.finalLabel==='Gmm'||!c.finalLabel?'Gmm':(S.mode==='portions'?'Mass-weighted mean by A ('+K.portions.src+')':'Mean of tests (for information)')}: ${c.final!=null?c.final.toFixed(K.report.dp):'-'}</b></p>${RE.sign('Tested by')}`;
+   ${window.MR&&MR.summary?MR.summary('Gmm'):''}<p><b>${c.finalLabel==='Gmm'||!c.finalLabel?'Gmm':(S.mode==='portions'?'Mass-weighted mean by A ('+K.portions.src+')':'Mean of tests (for information)')}: ${c.final!=null?c.final.toFixed(K.report.dp):'-'}</b></p>${RE.sign('Tested by')}`;
 }
 function gcalc(c){ const el = g('gm_calc'); if (!el) return; const Gmm=c.final, Gsb=num(S.gsb), Gb=num(S.gb), Pb=num(S.pb); let gse=null,pba=null,pbe=null;
   if (Gmm!=null&&Gb!=null&&Pb!=null){ const d=100/Gmm-Pb/Gb; if (d>0) gse=(100-Pb)/d; }
@@ -89,6 +89,7 @@ function all(){ top(); const c = table(); gcalc(c); report(c); saveTab('Gmm'); }
 function mount(){ g('sectionGmm').innerHTML = html(); all(); }
 window.GMM_DATA = () => ({ S, K, c: calcAll(), num });
 window.GMM_FINAL = () => calcAll().final;
+window.GMM_CALC = st => { const keep = S; S = Object.assign(blank(), st); try { const c = calcAll(); return { S, c }; } finally { S = keep; } };
 window.GMM = {
   set(k,v,re){ S[k]=v; if (re) all(); else { report(calcAll()); saveTab('Gmm'); } },
   add(){ S.rows.push(row()); all(); }, del(i){ if (S.rows.length>1) S.rows.splice(i,1); all(); },

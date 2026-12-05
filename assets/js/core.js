@@ -116,12 +116,18 @@ function printReport(tab){
   const done = () => { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); window.print();
 }
-function printUnified(){
-  const on = ASPH_TABS.filter(t => t !== 'Home' && TAB_HOOKS[t] && TAB_HOOKS[t].isDone && TAB_HOOKS[t].isDone() && document.querySelector('#section' + t + ' .report-sheet'));
+function printUnified(list){
+  /* list: اختبارات العميل النشط (أو قائمة مُمرَّرة). بدونها يطبع كل المكتمل */
+  if (!Array.isArray(list)) { const ac = window.CLIENTS && CLIENTS.active && CLIENTS.active(); list = ac && ac.tests && ac.tests.length ? ac.tests : null; }
+  const isOk = t => TAB_HOOKS[t] && TAB_HOOKS[t].isDone && TAB_HOOKS[t].isDone() && document.querySelector('#section' + t + ' .report-sheet');
+  const on = ASPH_TABS.filter(t => t !== 'Home' && isOk(t) && (!list || list.includes(t)));
+  if (list) { const miss = list.filter(t => !on.includes(t)); if (miss.length && on.length) { const nm = t => { const e = document.querySelector('#tab' + t + ' .sb-label'); return e ? e.textContent.trim() : t; }; if (!confirm((window.I18N && I18N.lang === 'en' ? 'These required tests are not complete and will not be printed: ' : 'اختبارات مطلوبة غير مكتملة ولن تُطبع: ') + miss.map(nm).join('، ') + (window.I18N && I18N.lang === 'en' ? '. Continue?' : '. متابعة؟'))) return; } }
   if (!on.length) { alert('لا توجد نتائج مكتملة في أي تبويب بعد.'); return; }
+  window.__unifiedClient = list ? (window.CLIENTS && CLIENTS.active() && CLIENTS.active().name || '') : '';
   ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (!s) return; const show = on.includes(t); s.classList.toggle('hidden', !show); s.classList.toggle('pa-on', show); if (show) { const h = TAB_HOOKS[t]; if (h && h.onShow) h.onShow(); applyRptStyle(t); } });
+  window.__marPerPb = !!list; ['Gmm','D2172'].forEach(t => { if (on.includes(t) && window.MR && MR.prep) { try { MR.prep(t); } catch(e){ console.error(e); } } });
   document.body.classList.add('print-report', 'print-all');
-  const done = () => { document.body.classList.remove('print-report', 'print-all'); ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (s) s.classList.remove('pa-on'); }); switchTab(currentTab); window.removeEventListener('afterprint', done); };
+  const done = () => { window.__unifiedClient = ''; window.__marPerPb = false; if (window.MR) MR.clear(); document.body.classList.remove('print-report', 'print-all'); ASPH_TABS.forEach(t => { const s = document.getElementById('section' + t); if (s) s.classList.remove('pa-on'); }); switchTab(currentTab); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done); setTimeout(() => window.print(), 300);
 }
 function saveTab(tab){

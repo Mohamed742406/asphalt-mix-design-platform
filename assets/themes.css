@@ -77,3 +77,5 @@ html body input:disabled:not(.lg *),html body select:disabled:not(.lg *),html bo
 html body .report-sheet input,html body .report-sheet select,html body .report-sheet textarea{background-color:#fff!important;color:#1f2937!important;-webkit-text-fill-color:#1f2937!important}
 /* نمط Pro: خلفية داكنة ونص فاتح ثابتان، والقوائم المنسدلة مقروءة */
 html body .lg input:not([type=checkbox]):not([type=radio]):not(.readonly),html body .lg select,html body .lg textarea{background-color:#0d1728!important;color:#e7edf6!important;-webkit-text-fill-color:#e7edf6!important}
+.mr-bar .tb-btn.mr-on{background:var(--acc2,#f59e0b);color:#0b1220;font-weight:800}
+.mr-bar .tb-btn.mr-on{background:#f5c518!important;color:#0b1220!important;font-weight:800}

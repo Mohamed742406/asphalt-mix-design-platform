@@ -1,11 +1,12 @@
 /* حقل كود العينة (Sample ID) للتبويبات التي ليس فيها حقل عينة: يُحفظ مع حالة التبويب (تصدير/استيراد/مزامنة/مسح) ويظهر في التقرير واسم ملف PDF */
 (function () {
-  const LACK = ['C136', 'D2172', 'Gmm', 'Marshall', 'RTFOT', 'Core', 'Qty', 'Spray'];
+  const LACK = ['C136', 'Qty', 'Spray'];
   const ids = {}, hooked = {};
   const L = 'كود العينة (يظهر في التقرير واسم ملف PDF)', PH = 'مثال: ST-A-26-300';
   function get(tab) {
-    if (tab === 'Comb') { try { const s = TAB_HOOKS.Design.getState(); return String((s && s.sample) || '').trim(); } catch (e) { return ''; } }
-    return String(ids[tab] || '').trim();
+    if (LACK.indexOf(tab) >= 0) return String(ids[tab] || '').trim();
+    const src = tab === 'Comb' ? 'Design' : tab;
+    try { const st = TAB_HOOKS[src].getState(); return String((st && st.sample) || '').trim(); } catch (e) { return ''; }
   }
   function setInput(t) { const i = document.getElementById('sampId_' + t); if (i && i.value !== (ids[t] || '')) i.value = ids[t] || ''; }
   LACK.forEach(t => {

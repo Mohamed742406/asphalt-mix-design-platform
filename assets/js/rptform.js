@@ -106,6 +106,7 @@ let busy = false;
 const MAXCOLS = 9;
 function marPlan(){
   try { const D = MAR_DATA(); const idx = []; D.S.sets.forEach((st, i) => { const n = D.cs[i].idx.length; if (n) idx.push([i, n]); });
+    if (window.__marPerPb || window.MAR_PERPB) return idx.length ? idx.map(a => [a[0]]) : [null];
     const plan = []; let cur = [], cols = 0; idx.forEach(([i, n]) => { if (cur.length && cols + n > MAXCOLS) { plan.push(cur); cur = []; cols = 0; } cur.push(i); cols += n; }); if (cur.length) plan.push(cur); return plan.length ? plan : [null]; } catch(e){ return [null]; }
 }
 function procSheet(sh, tab, chunk, plan){

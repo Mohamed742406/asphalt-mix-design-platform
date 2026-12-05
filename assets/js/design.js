@@ -266,7 +266,8 @@ function sum(){
    <div style="overflow-x:auto"><table class="a-tbl"><thead><tr><th>المصدر</th><th>القيمة</th><th>النتيجة</th><th class="no-print"></th></tr></thead><tbody>
    ${row('الاستخلاص (D2172)','OAC التصميمي % (± التسامح)', oac!=null ? v(oac,2)+(tol!=null?' ± '+v(tol,2):'') : '-','D2172')}
    ${row('الاستخلاص (D2172)','Pb المستخلص % (المحسوب)', v(pbm,2),'D2172')}
-   ${row('Gmm (D2041)','Gmm المحسوب'+(gpb!=null?' (عند Pb = '+gpb+'%)':''), v(gm,3),'Gmm')}
+   ${(window.MR&&MR.all&&MR.all('Gmm').length>1) ? MR.all('Gmm').map(q=>row('Gmm (D2041)',(en?'Gmm at Pb = ':'Gmm عند Pb = ')+(q.pb!=null?q.pb:'-')+'%', v(q.val,3),'Gmm')).join('') : row('Gmm (D2041)','Gmm المحسوب'+(gpb!=null?' (عند Pb = '+gpb+'%)':''), v(gm,3),'Gmm')}
+   ${(window.MR&&MR.all&&MR.all('D2172').length>1) ? MR.all('D2172').map(q=>row('الاستخلاص (D2172)',(en?'Extracted Pb % (record '+(q.i+1)+')':'Pb المستخلص % (سجل '+(q.i+1)+')'), v(q.val,2),'D2172')).join('') : ''}
    ${row('مارشال','عدد مجموعات Pb المسحوبة', ms.length ? ms.length+' ('+ms.map(x=>x.pb).join(' / ')+' %)' : '-','Marshall')}
    ${row('التدرج المجمع','عدد الركام / مجموع نسب الخلط', S.stock.length ? S.stock.length+' / '+tot.toFixed(1)+' %' : '-','Comb')}
    <tr><td>هذا التبويب</td><td>OBC / OAC المحسوب من منحنيات مارشال</td><td class="calc" dir="ltr">${v(oc.oac,2)}</td><td class="no-print"></td></tr>
@@ -372,7 +373,9 @@ window.DESIGN = {
       const gs = x.specs.filter(r=>r.a||r.b||r.c);
       if (gs.length) t.gmb = gs.map(r=>({a:r.a,b:r.b,c:r.c}));
       // Gmm يختلف باختلاف نسبة البيتومين: تُسحب قراءات Gmm فقط للعينة المطابقة لنسبة Pb المسجلة في تبويب Gmm، وغيرها يُترك فارغًا ومعلَّمًا حتى يدخله المستخدم
-      if (gmmRows.length && gmmPb!=null && x.pb===gmmPb) t.gmm = gmmRows.map(r=>({a:r.a,b:r.b,c:r.c}));
+      let gr = (gmmPb!=null && x.pb===gmmPb) ? gmmRows : [];
+      if (window.MR && MR.all) { const hit = MR.all('Gmm').find(q=>q.pb!=null && Math.abs(q.pb - x.pb) < 1e-9); if (hit) gr = hit.state.rows.filter(r=>r.proc==='bowlWater'&&(r.A||r.B||r.C)).map(r=>({a:r.A,b:r.B,c:r.C})); }
+      if (gr.length) t.gmm = gr.map(r=>({a:r.a,b:r.b,c:r.c}));
       S.trials.push(t);
     });
     trialsRender(); saveTab('Design');

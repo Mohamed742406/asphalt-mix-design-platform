@@ -23,14 +23,14 @@
   function stateOf(tab) { try { return TAB_HOOKS[tab].getState() || {}; } catch (e) { return {}; } }
   function compute(tab) {
     const name = nameOf(null, tab);
-    const own = window.SAMPID && SAMPID.has(tab);
-    const id = (own ? val(SAMPID.get(tab)) : val(stateOf(tab).sample)) || (stdOf(tab) === 'Qty' ? '' : stdOf(tab));
+    const id = val(window.SAMPID && SAMPID.get(tab)) || (stdOf(tab) === 'Qty' ? '' : stdOf(tab));
     return id ? name + ' - ' + id : name;
   }
   function unified() {
     let proj = '';
     for (const sec of document.querySelectorAll('.tab-section.pa-on')) { const t = sec.id.replace('section', ''); proj = val(stateOf(t).project); if (proj) break; }
-    return proj ? 'Unified Report - ' + proj : 'Unified Report';
+    const cl = window.__unifiedClient || ''; const base = cl ? 'Report - ' + cl : 'Unified Report';
+    return proj ? base + ' - ' + proj : base;
   }
   function current() {
     const b = document.body.classList;

@@ -15,6 +15,12 @@ function newMat(n){ return { name: n||('خامة '+(S.materials.length+1)), type
 
 function sortedRows(m){ return m.rows.map((r,i)=>({r,i})).filter(x=>num(x.r.open)!=null).sort((a,b)=>num(b.r.open)-num(a.r.open)); }
 
+/* تحويل القيم المُدخلة عند تغيير طريقة التسجيل ليبقى الناتج نفسه */
+function convEntry(m, to){
+  const rs = sortedRows(m); let acc = 0, prev = 0; const f = x => String(+x.toFixed(3));
+  rs.forEach(({r}) => { const v = num(r.ret); if (v == null) return;
+    if (to === 'cumulative') { acc += v; r.ret = f(acc); } else { r.ret = f(v - prev); prev = v; } });
+}
 function calcMat(m){
   const A = num(m.A), Bm = m.wash ? num(m.B) : A, pan = num(m.pan) || 0;
   const out = { rows:{}, warn:[], ok:[] };
@@ -98,7 +104,7 @@ function matHtml(m, mi){
     <div><label>اسم الخامة</label><input value="${esc(m.name)}" oninput="C136.mat(${mi},'name',this.value)"></div>
     <div><label>نوع العينة</label><select onchange="C136.mat(${mi},'type',this.value,true)">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${m.type===k?' selected':''}>${v}</option>`).join('')}</select></div>
     ${m.type==='coarse' ? `<div><label>الحجم الاسمي الأقصى (مم) <span class="a-src">${K.minCoarseSampleKg.src}</span></label><select onchange="C136.mat(${mi},'nmas',this.value)"><option value="">-</option>${Object.keys(K.minCoarseSampleKg.nmasMm).map(k=>`<option${m.nmas===k?' selected':''}>${k}</option>`).join('')}</select></div>`:''}
-    <div><label>طريقة إدخال المحجوز</label><select onchange="C136.mat(${mi},'entry',this.value,true)"><option value="individual"${m.entry==='individual'?' selected':''}>المحجوز على كل منخل</option><option value="cumulative"${m.entry==='cumulative'?' selected':''}>المحجوز التراكمي</option></select></div>
+    <div style="grid-column:1/-1"><label>طريقة تسجيل الوزن</label><div style="display:flex;gap:6px;flex-wrap:wrap">${[['individual','المحجوز على كل منخل'],['cumulative','المحجوز التراكمي']].map(([k,t])=>`<button type="button" class="tb-btn" style="${m.entry===k?'background:#f0c866;color:#1b1b1b;font-weight:800':'opacity:.8'}" onclick="C136.mat(${mi},'entry','${k}',true)">${t}</button>`).join('')}</div><div class="a-note">${m.entry==='cumulative'?'تُدخل الكتلة التراكمية على كل منخل، وتُحسب كتلة كل منخل بالطرح. النتائج والرسم والتقرير نفسها في الطريقتين.':'تُدخل كتلة المحجوز على كل منخل لوحده. النتائج والرسم والتقرير نفسها في الطريقتين.'}</div></div>
     <div><label>كتلة العينة الجافة الأصلية A (جم)</label><input type="number" step="any" value="${esc(m.A)}" oninput="C136.mat(${mi},'A',this.value)"></div>
     <div><label>سبق غسيل C117؟</label><select onchange="C136.mat(${mi},'wash',this.value==='1',true)"><option value="0">لا</option><option value="1"${m.wash?' selected':''}>نعم</option></select></div>
     ${m.wash ? `<div><label>الكتلة الجافة بعد الغسيل B (جم)</label><input type="number" step="any" value="${esc(m.B)}" oninput="C136.mat(${mi},'B',this.value)"></div>`:''}
@@ -205,12 +211,12 @@ function rpt(mi, m, c, rs, nonConf){
   const lim = m.type==='combined' && m.limitSrc!=='none';
   let body = rs.map(({r,i}) => { const x = c.rows && c.rows[i]; if (!x) return '';
     const L = lim ? limFor(m, num(r.open)) : null;
-    return `<tr><td>${esc(lbl(r.open) || r.name)}</td><td>${x.ind}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
+    return `<tr><td>${esc(lbl(r.open) || r.name)}</td>${m.entry==='cumulative'?`<td>${+x.cum.toFixed(3)}</td>`:''}<td>${+x.ind.toFixed(3)}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
   el.innerHTML = `<h2>Sieve Analysis Report — ${esc(m.name)} (${RE.c136Types[m.type]})</h2>
    ${RE.trio(K.edition + ' — Sieve Analysis', 'C136 ' + K.lossLimitPct.src + ' (loss), ' + K.rounding.src9 + ' (percentages), ' + K.rounding.passingIntegerSrc + ' (rounding), 9.2/' + K.rounding.fmSrc + ' (FM)')}
    <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Source: ${esc(S.source)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div><div>Tested by: ${esc(S.tester)||'-'}</div>
-    <div>Dry sample mass A: ${esc(m.A)||'-'} g</div><div>Sieving method: ${m.sieving==='hand'?'Hand':'Mechanical'}</div></div>
-   <table class="a-tbl"><thead><tr><th>Sieve size</th><th>Retained (g)</th><th>% retained</th><th>% passing</th>${lim?'<th>Min</th><th>Max</th>':''}</tr></thead><tbody>${body}</tbody></table>
+    <div>Dry sample mass A: ${esc(m.A)||'-'} g</div><div>Sieving method: ${m.sieving==='hand'?'Hand':'Mechanical'}</div><div>Mass recording: ${m.entry==='cumulative'?'Cumulative retained':'Individual retained'}</div></div>
+   <table class="a-tbl"><thead><tr><th>Sieve size</th>${m.entry==='cumulative'?'<th>Cumulative retained (g)</th>':''}<th>Retained (g)</th><th>% retained</th><th>% passing</th>${lim?'<th>Min</th><th>Max</th>':''}</tr></thead><tbody>${body}</tbody></table>
    <p class="a-note">% passing rounded to the nearest whole number; passing 75µm below 10% reported to the nearest 0.1 (${K.rounding.passingIntegerSrc}). ${c.fm!=null?'Fineness modulus FM = '+c.fm.toFixed(2)+'. ':''}${c.loss!=null?'Mass difference '+c.loss.toFixed(2)+'%. ':''}</p>
    ${lim ? `<p class="a-note">Comparison limits: ${RE.c136LimSrc(m, p)}. ${nonConf?('Sieves outside limits: '+nonConf):''}</p>`:''}
    ${RE.sign('Tested by')}`;
@@ -228,7 +234,7 @@ window.C136 = {
   top(k,v){ S[k]=v; saveTab('C136'); S.materials.forEach((m,mi)=>recalc(mi)); },
   addMat(){ S.materials.push(newMat()); applySieves(); render(); saveTab('C136'); },
   delMat(mi){ if(!confirm('حذف الخامة؟')) return; S.materials.splice(mi,1); render(); saveTab('C136'); },
-  mat(mi,k,v,rerender){ S.materials[mi][k]=v; if (rerender) render(); else recalc(mi); },
+  mat(mi,k,v,rerender){ if (k==='entry' && S.materials[mi].entry!==v) convEntry(S.materials[mi], v); S.materials[mi][k]=v; if (rerender) render(); else recalc(mi); },
   addRow(mi){ S.materials[mi].rows.push(newRow()); render(); },
   delRow(mi,ri){ S.materials[mi].rows.splice(ri,1); render(); },
   row(mi,ri,k,v){ const r=S.materials[mi].rows[ri]; r[k]=v; if(k==='open') r.name=lbl(v); recalc(mi); },

@@ -12,7 +12,7 @@ const fixRows = L => (L||[]).forEach(r => { if ((r.open == null || r.open === ''
 const blankRows = () => DEF_SIEVES.map(n => { const o = FHWA_OPEN[n]; return {name:lbl(o), open:String(o), ret:'', lo:'', hi:'', tol:''}; });
 const blank = () => ({ project:'', client:'', loc:'', material:'', sample:'', dateTested:'', date:'', ref:'', tester:'', reportNo:'', specNo:'', nmas:'',
   W1:'', W2:'', W3:'', fC:'', fD:'', W4:'', mm:'direct', G:'', aV1:'', aV2:'', vV2:'', vM1:'', vM2:'', vG1:'', vG2:'', vG3:'', prodControl:false, oac:'', oacTol:'',
-  solvent:'', method:'A', filterType:'', dp:'2', gradRows:blankRows(), pan:'', preset:'', axis:'log',
+  solvent:'', method:'A', filterType:'', dp:'2', gradRows:blankRows(), gradEntry:'individual', pan:'', preset:'', axis:'log',
   c_method:'ASTM D2172 / D2172M', c_prep:'ASTM D3665 / D3665M', c_wash:'', c_dry:'', c_bal:'', c_tech:'', notes:'',
   sig:{ t:['','',''], r:['','',''], a:['','',''] } });
 let S = blank();
@@ -44,7 +44,7 @@ function calc(){
   if (S.nmas!=='' && K.minSampleKg.nmasMm[S.nmas]!=null && W1 < K.minSampleKg.nmasMm[S.nmas]*1000) o.warn.push(`العينة أقل من ${K.minSampleKg.nmasMm[S.nmas]} كجم للحجم الاسمي ${S.nmas} مم (${K.minSampleKg.src}).`);
   // التدرج بعد الاستخلاص
   const rs = S.gradRows.map((r,i)=>({r,i})); let cum = 0; o.rows = {}; let sum = 0;
-  rs.forEach(({r,i}) => { const v = num(r.ret); if (v==null) return; cum += v; sum += v; o.rows[i] = { ret:v, cum, pass: 100 - cum/o.dryAgg*100, pct: v/o.dryAgg*100 }; });
+  let prevIn = 0; rs.forEach(({r,i}) => { let v = num(r.ret); if (v==null) return; if (S.gradEntry==='cumulative') { const c = v; v = c - prevIn; if (v < -1e-9) o.warn.push('المحجوز التراكمي أقل من المنخل الأخشن عند ' + esc(r.name||r.open) + '.'); prevIn = c; } cum += v; sum += v; o.rows[i] = { ret:v, cum, pass: 100 - cum/o.dryAgg*100, pct: v/o.dryAgg*100 }; });
   const pan = num(S.pan)||0; o.sum = sum + pan;
   if (rs.length) { o.gradLossPct = (o.dryAgg - o.sum)/o.dryAgg*100; }
   return o;
@@ -100,7 +100,8 @@ function html(){
    <span id="d21_limname" class="a-note" style="font-weight:700"></span><button class="tb-btn" onclick="D2172.limApply(true)">تحديث الحدود من التدرج المجمع</button><button class="tb-btn" onclick="switchTab('Comb')">فتح التدرج المجمع</button><span class="a-note">الحدود تُختار في تبويب التدرج المجمع فقط وتُقرأ من هناك.</span></div>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">محور المناخل في رسم التدرج</label>
    <select onchange="D2172.set('axis',this.value)"><option value="log"${S.axis!=='p45'?' selected':''}>لوغاريتمي (فتحة المنخل بالمم)</option><option value="p45"${S.axis==='p45'?' selected':''}>FHWA 0.45 power (الفتحة بالمم أس 0.45)</option></select><span class="a-note">${AXIS_SRC}</span></div>
-  <div class="table-wrap"><table class="grad-table"><thead><tr><th>فتحة المنخل<br>(مم)</th><th>الوزن<br>المحتجز</th><th>المحتجز<br>التراكمي</th><th>النسبة<br>المحتجزة</th><th>النسبة<br>المارة</th><th>حد أدنى</th><th>حد أقصى</th><th>سماحية<br>JMF</th><th>مطابق<br>(x=لا)</th><th class="no-print">إجراء</th></tr></thead><tbody id="d21_gb"></tbody></table></div>
+  <div class="btn-row" style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">طريقة تسجيل الوزن</label>${[['individual','المحجوز على كل منخل'],['cumulative','المحجوز التراكمي']].map(([k,t])=>`<button type="button" class="tb-btn" style="${S.gradEntry===k?'background:#f0c866;color:#1b1b1b;font-weight:800':'opacity:.8'}" onclick="D2172.setEntry('${k}')">${t}</button>`).join('')}<span class="a-note">${S.gradEntry==='cumulative'?'تُدخل الكتلة التراكمية وتُحسب كتلة كل منخل بالطرح. النتائج والرسم والتقرير نفسها في الطريقتين.':'النتائج والرسم والتقرير نفسها في الطريقتين.'}</span></div>
+  <div class="table-wrap"><table class="grad-table"><thead><tr><th>فتحة المنخل<br>(مم)</th>${S.gradEntry==='cumulative'?'<th>المحتجز<br>التراكمي</th><th>الوزن<br>المحتجز</th>':'<th>الوزن<br>المحتجز</th><th>المحتجز<br>التراكمي</th>'}<th>النسبة<br>المحتجزة</th><th>النسبة<br>المارة</th><th>حد أدنى</th><th>حد أقصى</th><th>سماحية<br>JMF</th><th>مطابق<br>(x=لا)</th><th class="no-print">إجراء</th></tr></thead><tbody id="d21_gb"></tbody></table></div>
   <div class="btn-row no-print"><button class="btn btn-add" onclick="D2172.addRow()">+ إضافة منخل</button>
    <label style="margin-inline-start:12px;font-size:12px">المتبقي في الصينية (جم)</label><input type="number" step="any" style="width:90px" value="${esc(S.pan)}" oninput="D2172.set('pan',this.value)"></div>
   <div class="a-demo">المقام = W3 + W4 (الركام الجاف بدون البيتومين، W4 بما فيه زيادة الفلتر) حسب ${K.gradDenominator.src}.</div>
@@ -141,7 +142,7 @@ function show(){
   const pass=[], lo=[], hi=[], labels=[];
   S.gradRows.forEach((r,i)=>{ const x=c.rows&&c.rows[i];
     const set=(id,t)=>{const e=g(id); if(e) e.textContent=t;};
-    set('d21_c_'+i, x?x.cum.toFixed(1):'-'); set('d21_r_'+i, x?(100-x.pass).toFixed(1):'-'); set('d21_p_'+i, x?x.pass.toFixed(1):'-');
+    set('d21_c_'+i, x?(S.gradEntry==='cumulative'?x.ret:x.cum).toFixed(1):'-'); set('d21_r_'+i, x?(100-x.pass).toFixed(1):'-'); set('d21_p_'+i, x?x.pass.toFixed(1):'-');
     const l=num(r.lo), h=num(r.hi); let bad=false;
     if (x && ((l!=null && x.pass<l) || (h!=null && x.pass>h))) bad=true;
     set('d21_m_'+i, bad?'x':''); const pe=g('d21_p_'+i); if(pe) pe.classList.toggle('fail',bad);
@@ -156,17 +157,21 @@ function show(){
   const rowsOk = S.gradRows.map((r,i)=>({r,i})).filter(x=>c.rows&&c.rows[x.i]);
   g('d21_rpt').innerHTML = `<h2>Extraction Test Report — ${esc(S.sample)||'-'}</h2>
    ${RE.trio(K.edition + ' — Quantitative Extraction', 'D2172 14.1 Eq. 4' + (S.mm==='ash'?', 13.2.2 Eq. 1':'') + (S.mm==='vol'?', 13.4.3 and 13.4.4 Eq. 2 and 3':'') + (c.fg?', Note 11':'') + (S.prodControl?', 13.1':'') + (rowsOk.length?', gradation denominator: D5444 6.1 / 6.5':'') + (rowsOk.length>1&&S.axis==='p45'?', chart axis (0.45 power): '+AXIS_SRC:''))}
-   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Client: ${esc(S.client)||'-'}</div><div>Date sampled: ${esc(S.date)||'-'}</div><div>Date tested: ${esc(S.dateTested)||'-'}</div><div>Solvent: ${esc(S.solvent)||'-'}</div><div>Filter: ${esc(S.filterType)||'-'}</div><div>W1: ${esc(S.W1)||'-'} g</div><div>W2: ${esc(S.W2)||'-'} g</div><div>W3: ${c.agg!=null?c.agg.toFixed(2):'-'} g</div><div>W4: ${c.W4!=null?c.W4.toFixed(3):'-'} g${S.prodControl?' (production control)':''}</div></div>
+   <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Client: ${esc(S.client)||'-'}</div><div>Date sampled: ${esc(S.date)||'-'}</div><div>Date tested: ${esc(S.dateTested)||'-'}</div><div>Solvent: ${esc(S.solvent)||'-'}</div><div>Filter: ${esc(S.filterType)||'-'}</div><div>W1: ${esc(S.W1)||'-'} g</div><div>W2: ${esc(S.W2)||'-'} g</div><div>W3: ${c.agg!=null?c.agg.toFixed(2):'-'} g</div><div>W4: ${c.W4!=null?c.W4.toFixed(3):'-'} g${S.prodControl?' (production control)':''}</div><div>Mass recording: ${S.gradEntry==='cumulative'?'Cumulative retained':'Individual retained'}</div></div>
    <p><b>Binder content: ${c.pb!=null?c.pb.toFixed(d)+' %':'-'}</b></p>
-   ${rowsOk.length?`<table class="a-tbl"><thead><tr><th>Sieve</th><th>Retained (g)</th><th>% passing</th><th>Spec low</th><th>Spec high</th></tr></thead><tbody>${rowsOk.map(x=>`<tr><td>${esc(x.r.name)}</td><td>${x.r.ret}</td><td>${c.rows[x.i].pass.toFixed(1)}</td><td>${esc(x.r.lo)}</td><td>${esc(x.r.hi)}</td></tr>`).join('')}</tbody></table>`:''}
+   ${rowsOk.length?`<table class="a-tbl"><thead><tr><th>Sieve</th>${S.gradEntry==='cumulative'?'<th>Cumulative retained (g)</th>':''}<th>Retained (g)</th><th>% passing</th><th>Spec low</th><th>Spec high</th></tr></thead><tbody>${rowsOk.map(x=>`<tr><td>${esc(x.r.name)}</td>${S.gradEntry==='cumulative'?`<td>${x.r.ret}</td><td>${+c.rows[x.i].ret.toFixed(3)}</td>`:`<td>${x.r.ret}</td>`}<td>${c.rows[x.i].pass.toFixed(1)}</td><td>${esc(x.r.lo)}</td><td>${esc(x.r.hi)}</td></tr>`).join('')}</tbody></table>`:''}
    ${RE.sign('Tested by')}`;
   saveTab('D2172');
 }
 function mount(){ g('sectionD2172').innerHTML = html(); gradBody(); show(); setTimeout(() => { try { D2172.limApply(false); } catch(e){} }, 0); }
+window.D2172_CALC = st => { const keep = S; S = Object.assign(blank(), st); try { fixRows(S.gradRows); return { S, c: calc() }; } finally { S = keep; } };
 window.D2172_DATA = () => ({ S, K, c: calc(), num, dp: parseInt(S.dp,10) });
 window.D2172 = {
   set(k,v,re){ S[k]=v; if(re) mount(); else show(); },
   sig(n,j,v){ S.sig[n][j]=v; saveTab('D2172'); },
+  setEntry(v){ if (S.gradEntry===v) return; let acc=0, prev=0; const f=x=>String(+x.toFixed(3));
+    S.gradRows.forEach(r=>{ const n=num(r.ret); if(n==null) return; if(v==='cumulative'){ acc+=n; r.ret=f(acc); } else { r.ret=f(n-prev); prev=n; } });
+    S.gradEntry=v; mount(); },
   addRow(){ S.gradRows.push({name:'',open:'',ret:'',lo:'',hi:'',tol:''}); gradBody(); show(); },
   del(i){ const r=S.gradRows[i]; if ((r.ret!==''||r.lo!==''||r.hi!=='') && !confirm('الصف فيه بيانات. متأكد من حذفه؟')) return; S.gradRows.splice(i,1); gradBody(); show(); },
   row(i,k,v){ if(k==='open'){ v=cleanNum(v); S.gradRows[i].name=lbl(v); } S.gradRows[i][k]=v; show(); },
