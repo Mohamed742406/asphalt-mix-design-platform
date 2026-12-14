@@ -257,7 +257,7 @@ function tryResults(){
     if (tryChart) tryChart.destroy();
     /* منحنى لكل مادة على حدة + المنحنى المجمّع (خط تخين) + خطي الحدود. المفتاح فوق الرسم يخفي أي منحنى ويرجّعه،
        والمادة اللي تتشال علامة صحها بتخرج من act فتختفي من الرسم والجدول معًا. */
-    const MCOL = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#17becf', '#bcbd22', '#e377c2', '#7f7f7f', '#a55194'];
+    const MCOL = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#17becf', '#bcbd22', '#e377c2', '#7f7f7f', '#a55194', '#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e'];
     const passOf = (m, k) => { const e = Object.entries(m.pass || {}).find(([ek]) => key(ek) === k); return e ? num(e[1]) : null; };
     /* كل مادة مشمولة تترسم حتى لو نسبة الخلط لسه فاضية: المنحنى بتاع تدرجها مش محتاج النسبة.
        النسبة تظهر في اسم المنحنى لو موجودة، والمنحنى المجمّع وحده هو اللي بيتحسب من النسب. */
@@ -277,7 +277,7 @@ function tryResults(){
       { label:T('أدنى'), data:lo, borderColor:'#c0392b', borderDash:[5,4], borderWidth:1.5, pointRadius:0 },
       { label:T('أقصى'), data:hi, borderColor:'#c0392b', borderDash:[5,4], borderWidth:1.5, pointRadius:0 } ]) },
       options:{ animation:false, maintainAspectRatio:false, parsing:false,
-        plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:16, boxHeight:3, font:{ size:10 }, usePointStyle:true, pointStyle:'line', padding:8 } },
+        plugins:{ legend:{ display:true, position: shown.length > 6 ? 'bottom' : 'top', labels:{ boxWidth:14, boxHeight:3, font:{ size: shown.length > 7 ? 9 : 10 }, usePointStyle:true, pointStyle:'line', padding: shown.length > 7 ? 6 : 8 } },
           tooltip:{ callbacks:{ label:c2 => c2.dataset.label + ': ' + (c2.parsed.y == null ? '-' : (+c2.parsed.y).toFixed(1)) + '%' } } },
         scales:{ x:{ type:'logarithmic', title:{ display:true, text:T('فتحة المنخل (مم) — مقياس لوغاريتمي') }, afterBuildTicks:ax => { ax.ticks = rows.map(r => ({ value:parseFloat(r.r.k) })); },
             ticks:{ autoSkip:true, maxRotation:narrow ? 60 : 0, minRotation:narrow ? 60 : 0, font:{ size:narrow ? 8 : 9 }, callback:v => String(v) } },
@@ -612,7 +612,7 @@ window.DESIGN = {
     const sty = (c, o) => { c.font = { bold:!!o.bold, color:{ argb:o.font || 'FF1A1A1A' }, name:'Segoe UI', size:o.size || 11 };
       c.alignment = { vertical:'middle', horizontal:o.align || 'right', wrapText:true }; c.border = bord;
       if (o.fill) c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:o.fill } }; };
-    const L = i => String.fromCharCode(65 + i); // A, B, C ... (أقصى 12 عمود)
+    const L = i => { let x = i + 1, t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; }; // A..Z, AA..
     const n = shown.length;
     let r = 1;
     sh.mergeCells(r, 1, r, 3 + n); let c1 = sh.getCell(r, 1);
