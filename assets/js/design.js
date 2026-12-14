@@ -643,6 +643,7 @@ window.DESIGN = {
     sty(ht, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); r++;
     const head = ['المنخل (مم) / Sieve'].concat(shown.map(x => ((x.m && x.m.label) || x.it.name)))
       .concat(['% مار مجمّع / Combined % passing', 'أدنى / Min', 'أقصى / Max', 'الحالة / Status']);
+    const rHeadRes = r;
     head.forEach((t, i) => { const c = sh.getCell(r, i + 1); c.value = t; sty(c, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); });
     /* عنوان عمود كل مادة معادلة: اسم المادة + نسبتها الحالية، فيتحدّث لو غيّر النسبة */
     shown.forEach((x, i) => {
@@ -676,7 +677,16 @@ window.DESIGN = {
       sty(st, { align:'center', bold:true });
       r++;
     });
-    for (let i = 1; i <= 6 + n; i++) sh.getColumn(i).width = i === 1 ? 20 : 16;
+    /* عرض الأعمدة وارتفاع صفوف العناوين: يمنع تراكب النصوص في Excel وLibreOffice */
+    sh.getColumn(1).width = 22;
+    for (let i = 2; i <= 1 + n; i++) sh.getColumn(i).width = 14;
+    sh.getColumn(2 + n).width = 17;
+    sh.getColumn(3 + n).width = 9;
+    sh.getColumn(4 + n).width = 9;
+    sh.getColumn(5 + n).width = 12;
+    sh.getRow(hMat).height = 22;
+    sh.getRow(rHead).height = 30;
+    sh.getRow(rHeadRes).height = 46;
     sh.pageSetup = { orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{ left:0.3, right:0.3, top:0.4, bottom:0.4, header:0.2, footer:0.2 } };
     const buf = await wb.xlsx.writeBuffer();
     const nm = 'Combined-Gradation' + (S.sample ? '-' + String(S.sample).replace(/[\\/:*?"<>|]/g, '-') : '') + (S.date ? '-' + S.date : '');
