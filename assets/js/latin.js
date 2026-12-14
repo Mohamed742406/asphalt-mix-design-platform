@@ -17,7 +17,7 @@
   const AR = /[\u0660-\u0669\u06F0-\u06F9]/g, toEn = c => String.fromCharCode(c.charCodeAt(0) - (c.charCodeAt(0) >= 0x6F0 ? 0x6F0 : 0x660) + 48);
   const conv = e => {
     const ty = e.type, v = e.value; if (e.dataset.latin) return;
-    e.dataset.latin = ty === 'number' ? 'n' : 'd';
+    e.dataset.latin = ty === 'number' ? 'n' : 'd'; e.dataset.latinOrig = ty;
     e.setAttribute('lang', 'en'); e.setAttribute('translate', 'no');
     e.type = 'text'; e.setAttribute('inputmode', ty === 'number' ? 'decimal' : 'numeric'); e.setAttribute('autocomplete', 'off');
     if (ty === 'date' && !e.placeholder) e.placeholder = 'YYYY-MM-DD';

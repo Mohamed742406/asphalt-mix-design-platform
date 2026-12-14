@@ -115,10 +115,10 @@ function html(){
 function matHtml(m, mi){
   const rs = m.rows;
   const rowsHtml = rs.map((r,ri) => `<tr>
-    <td><input type="text" inputmode="decimal" dir="ltr" lang="en" value="${esc(r.open)}" oninput="this.value=C136.cn(this.value);C136.row(${mi},${ri},'open',this.value)" placeholder="mm"></td>
+    <td><input type="text" inputmode="decimal" dir="ltr" lang="en" data-sieve="1" value="${esc(r.open)}" oninput="this.value=C136.cn(this.value);C136.row(${mi},${ri},'open',this.value)" placeholder="mm"></td>
     <td><input type="number" step="any" value="${esc(r.ret)}" oninput="C136.row(${mi},${ri},'ret',this.value)"></td>
-    <td><input type="number" step="any" value="${esc(r.area)}" oninput="C136.row(${mi},${ri},'area',this.value)" placeholder="م²"></td>
-    <td class="calc" id="c136_ind_${mi}_${ri}">-</td><td class="calc" id="c136_pr_${mi}_${ri}">-</td><td class="calc" id="c136_cp_${mi}_${ri}">-</td>
+    ${m.entry==='cumulative' ? `<td class="calc" id="c136_ind_${mi}_${ri}">-</td>` : ''}
+    <td class="calc" id="c136_pr_${mi}_${ri}">-</td><td class="calc" id="c136_cp_${mi}_${ri}">-</td>
     <td class="calc" id="c136_ps_${mi}_${ri}">-</td><td class="calc" id="c136_pr2_${mi}_${ri}">-</td><td class="calc" id="c136_ld_${mi}_${ri}">-</td>
     ${m.type==='combined' ? limCells(m,mi,ri) : ''}
     <td class="no-print"><button class="tb-btn warn" onclick="C136.delRow(${mi},${ri})">×</button></td></tr>`).join('');
@@ -142,9 +142,9 @@ function matHtml(m, mi){
     <button class="tb-btn" onclick="C136.addFM(${mi})">إضافة مناخل معامل النعومة (${K.fmSieves.src.split(' ')[0]})</button>
     <button class="tb-btn warn" onclick="C136.delMat(${mi})">حذف الخامة</button></div>
    <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl elk-wide"><thead><tr>
-    <th>الفتحة (مم)</th><th>${m.entry==='cumulative'?'المحجوز التراكمي (جم)':'المحجوز (جم)'}</th><th>المساحة الفعالة (م²)</th>
-    <th>المحجوز (جم)</th><th>% محجوز</th><th>% محجوز تراكمي</th><th>% مار (حسابي)</th><th>% مار (للتقرير)</th><th>حد الحمل (جم)</th>
-    ${m.type==='combined' ? limHead(m,mi) : ''}<th class="no-print"></th></tr></thead><tbody>${rowsHtml||'<tr><td colspan="12" class="a-note">لا مناخل بعد.</td></tr>'}</tbody></table></div>
+    <th>الفتحة (مم)</th><th>${m.entry==='cumulative'?'المحجوز التراكمي (جم)':'المحجوز (جم)'}</th>
+    ${m.entry==='cumulative'?'<th>المحجوز الفردي (جم) — محسوب</th>':''}<th>% محجوز</th><th>% محجوز تراكمي</th><th>% مار (حسابي)</th><th>% مار (للتقرير)</th><th>حد الحمل (جم)</th>
+    ${m.type==='combined' ? limHead(m,mi) : ''}<th class="no-print"></th></tr></thead><tbody>${rowsHtml||'<tr><td colspan="10" class="a-note">لا مناخل بعد.</td></tr>'}</tbody></table></div>
    <div id="c136_msg_${mi}"></div>
    <div id="c136_sum_${mi}" class="a-grid" style="margin:8px 0"></div>
    <div style="height:280px;margin-top:8px"><canvas id="c136_ch_${mi}"></canvas></div>
@@ -179,7 +179,7 @@ function render(skipSv){
   document.getElementById('c136_date').value = S.date; document.getElementById('c136_tester').value = S.tester;
   const ssel = document.getElementById('c136_sieveset');
   if (ssel) { ssel.innerHTML = SIEVESETS.selectHtml(S.sieveSet); const sn = document.getElementById('c136_setnote'); if (sn) sn.innerHTML = SIEVESETS.noteHtml(S.sieveSet); }
-  const sv = document.getElementById('c136_sieves'); if (sv && !skipSv) sv.innerHTML = (S.sieves||[]).map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;border:1px solid #334155;border-radius:6px;padding:3px 5px"><input style="width:72px" type="text" inputmode="decimal" dir="ltr" lang="en" value="${esc(q.open)}" placeholder="مم" oninput="this.value=C136.cn(this.value);C136.sv(${i},'open',this.value)"><button class="tb-btn warn" onclick="C136.delSieve(${i})">×</button></div>`).join('') || '<span class="a-note">لا مناخل بعد.</span>';
+  const sv = document.getElementById('c136_sieves'); if (sv && !skipSv) sv.innerHTML = (S.sieves||[]).map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;border:1px solid #334155;border-radius:6px;padding:3px 5px"><input style="width:72px" type="text" inputmode="decimal" dir="ltr" lang="en" data-sieve="1" value="${esc(q.open)}" placeholder="مم" oninput="this.value=C136.cn(this.value);C136.sv(${i},'open',this.value)"><button class="tb-btn warn" onclick="C136.delSieve(${i})">×</button></div>`).join('') || '<span class="a-note">لا مناخل بعد.</span>';
   const box = document.getElementById('c136_mats');
   Object.values(charts).forEach(c => c.destroy()); charts = {};
   box.innerHTML = S.materials.map(matHtml).join('') || '<div class="a-note">أضف خامة للبدء.</div>';
