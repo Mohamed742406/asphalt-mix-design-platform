@@ -260,3 +260,20 @@ body:not(.print-report) .report-sheet{display:none !important}
 /* v24: multi-sheet reports start on a new page; wrap long set headers so tables never exceed the page width */
 body.print-report .report-sheet.rf-sheet + .report-sheet.rf-sheet{break-before:page;page-break-before:always}
 .rf-sheet .mf-t th{white-space:normal !important;word-break:break-word;overflow-wrap:anywhere}
+
+/* v30: زر «جرّب» في التدرج المجمع — تلوين المطابقة داخل جدول التدرج.
+   جداول التبويبات (.lg) غامقة دائمًا، فاللون الغامق هو الأساس، والفاتح لما يكون الجدول فاتح. */
+.a-tbl td.try-in{background:#12301c !important;color:#9adfb4 !important;font-weight:800}
+.a-tbl td.try-out{background:#3a1518 !important;color:#ff9aa0 !important;font-weight:800}
+.a-tbl td.try-gap{color:#e0b64a !important;font-weight:700}
+.tab-section:not(.lg) .a-tbl td.try-in{background:#dcfce7 !important;color:#14532d !important}
+.tab-section:not(.lg) .a-tbl td.try-out{background:#fee2e2 !important;color:#991b1b !important}
+.tab-section:not(.lg) .a-tbl td.try-gap{color:#8a6d3b !important}
+@media print{.a-tbl td.try-in{background:#dcfce7 !important;color:#14532d !important}.a-tbl td.try-out{background:#fee2e2 !important;color:#991b1b !important}}
+
+/* v30: زر «جرّب» — على الموبايل تُخفى أعمدة المواد من جدول النتيجة (نسبها ظاهرة في جدول المواد فوق)، والاسم يبقى مقروء */
+.a-tbl select.try-sel{min-width:180px}
+@media (max-width:640px){
+  .a-tbl th.try-matcol,.a-tbl td.try-matcol{display:none!important}
+  #mainContent .a-tbl select.try-sel{min-width:132px!important}
+}

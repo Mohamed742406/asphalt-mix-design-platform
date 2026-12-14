@@ -46,6 +46,8 @@ function calc(){
   const rs = S.gradRows.map((r,i)=>({r,i})); let cum = 0; o.rows = {}; let sum = 0;
   let prevIn = 0; rs.forEach(({r,i}) => { let v = num(r.ret); if (v==null) return; if (S.gradEntry==='cumulative') { const c = v; v = c - prevIn; if (v < -1e-9) o.warn.push('المحجوز التراكمي أقل من المنخل الأخشن عند ' + esc(r.name||r.open) + '.'); prevIn = c; } cum += v; sum += v; o.rows[i] = { ret:v, cum, pass: 100 - cum/o.dryAgg*100, pct: v/o.dryAgg*100 }; });
   const pan = num(S.pan)||0; o.sum = sum + pan;
+  if (S.gradEntry !== 'cumulative' && o.dryAgg > 0 && sum > o.dryAgg + 1e-6) o.warn.push('مجموع المحجوز ' + sum.toFixed(2) + ' جم أكبر من وزن الركام الجاف ' + o.dryAgg.toFixed(2) + ' جم — يبدو أن الأرقام مُدخلة تراكميًا. اضغط «المحجوز التراكمي».');
+  if (S.gradEntry === 'cumulative' && o.dryAgg > 0 && prevIn > o.dryAgg + 1e-6) o.warn.push('المحجوز التراكمي الأخير ' + prevIn.toFixed(2) + ' جم أكبر من وزن الركام الجاف ' + o.dryAgg.toFixed(2) + ' جم — راجع الأرقام.');
   if (rs.length) { o.gradLossPct = (o.dryAgg - o.sum)/o.dryAgg*100; }
   return o;
 }
@@ -142,21 +144,34 @@ function show(){
   ci('d21_H', c.dryAgg!=null ? fmt(c.dryAgg/net*100,d) : '');
   ci('d21_I', c.pb!=null ? fmt(c.pb,d) : '');
   g('d21_msg').innerHTML = c.warn.map(w=>`<div class="a-warn">${w}</div>`).join('') + (c.mmNote?`<div class="a-ok">${c.mmNote}</div>`:'');
-  const pass=[], lo=[], hi=[], labels=[];
+  /* رسم التدرج: محور المناخل نصف لوغاريتمي (أو 0.45 power حسب الاختيار)، والحدود على نفس المحور،
+     والنقط مرتبة من الأنعم إلى الأخشن حتى يظهر منحنى التدرج المعروف. */
+  const p45 = S.axis === 'p45';
+  const xs = o => p45 ? Math.pow(o, 0.45) : o;
+  const pts=[], loP=[], hiP=[];
   S.gradRows.forEach((r,i)=>{ const x=c.rows&&c.rows[i];
     const set=(id,t)=>{const e=g(id); if(e) e.textContent=t;};
     set('d21_c_'+i, x?(S.gradEntry==='cumulative'?x.ret:x.cum).toFixed(1):'-'); set('d21_r_'+i, x?(100-x.pass).toFixed(1):'-'); set('d21_p_'+i, x?x.pass.toFixed(1):'-');
     const l=num(r.lo), h=num(r.hi); let bad=false;
     if (x && ((l!=null && x.pass<l) || (h!=null && x.pass>h))) bad=true;
     set('d21_m_'+i, bad?'x':''); const pe=g('d21_p_'+i); if(pe) pe.classList.toggle('fail',bad);
-    labels.push(r.name); pass.push(x?+x.pass.toFixed(1):null); lo.push(l); hi.push(h); });
+    const op = window.D2172_OPEN(r); if (op == null || !(op > 0)) return;
+    pts.push({ x:xs(op), y:x?+x.pass.toFixed(1):null, open:op });
+    if (l != null) loP.push({ x:xs(op), y:l, open:op });
+    if (h != null) hiP.push({ x:xs(op), y:h, open:op }); });
+  [pts, loP, hiP].forEach(a => a.sort((p,q) => p.open - q.open));
+  const xTicks = pts.map(p => ({ value:p.x }));
   g('d21_gmsg').innerHTML = c.gradLossPct!=null ? `<div class="a-note">مجموع المحجوز + الصينية = ${c.sum.toFixed(1)} جم، الفرق عن وزن الركام الجاف ${c.gradLossPct.toFixed(2)}%.</div>` : '';
   if (window.Chart && g('d21_chart')) { if (chart) chart.destroy();
-    chart = new Chart(g('d21_chart').getContext('2d'), { type:'line', data:{ labels, datasets:[
-      {label:'% Passing', data:pass, borderColor:'#c40000', backgroundColor:'#c40000', tension:.25, borderWidth:3, pointRadius:4},
-      {label:'Spec Low', data:lo, borderColor:'#8a8a8a', borderDash:[6,4], pointRadius:0, borderWidth:1.5},
-      {label:'Spec High', data:hi, borderColor:'#8a8a8a', borderDash:[6,4], pointRadius:0, borderWidth:1.5} ] },
-      options:{ responsive:true, maintainAspectRatio:false, animation:false, scales:{ y:{min:0,max:100} } } }); }
+    chart = new Chart(g('d21_chart').getContext('2d'), { type:'line', data:{ datasets:[
+      {label:'% Passing', data:pts, borderColor:'#c40000', backgroundColor:'#c40000', tension:0, borderWidth:3, pointRadius:4},
+      {label:'Spec Low', data:loP, borderColor:'#8a8a8a', borderDash:[6,4], pointRadius:0, borderWidth:1.5},
+      {label:'Spec High', data:hiP, borderColor:'#8a8a8a', borderDash:[6,4], pointRadius:0, borderWidth:1.5} ] },
+      options:{ responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
+        scales:{ x:{ type: p45 ? 'linear' : 'logarithmic', title:{ display:true, text: p45 ? 'فتحة المنخل (مم) أس 0.45' : 'فتحة المنخل (مم) — مقياس لوغاريتمي' },
+            afterBuildTicks:(ax)=>{ ax.ticks = xTicks; },
+            ticks:{ autoSkip:true, maxRotation:0, font:{ size:9 }, callback:(v)=>{ const hit = pts.find(p => Math.abs(p.x - v) < 1e-9); return hit ? String(hit.open) : ''; } } },
+          y:{ min:0, max:100 } } } }); }
   const rowsOk = S.gradRows.map((r,i)=>({r,i})).filter(x=>c.rows&&c.rows[x.i]);
   g('d21_rpt').innerHTML = `<h2>Extraction Test Report — ${esc(S.sample)||'-'}</h2>
    ${RE.trio(K.edition + ' — Quantitative Extraction', 'D2172 14.1 Eq. 4' + (S.mm==='ash'?', 13.2.2 Eq. 1':'') + (S.mm==='vol'?', 13.4.3 and 13.4.4 Eq. 2 and 3':'') + (c.fg?', Note 11':'') + (S.prodControl?', 13.1':'') + (rowsOk.length?', gradation denominator: D5444 6.1 / 6.5':'') + (rowsOk.length>1&&S.axis==='p45'?', chart axis (0.45 power): '+AXIS_SRC:''))}
@@ -172,7 +187,16 @@ window.D2172_DATA = () => ({ S, K, c: calc(), num, dp: parseInt(S.dp,10) });
 window.D2172 = {
   set(k,v,re){ S[k]=v; if(re) mount(); else show(); },
   sig(n,j,v){ S.sig[n][j]=v; saveTab('D2172'); },
-  setEntry(v){ if (S.gradEntry===v) return; let acc=0, prev=0; const f=x=>String(+x.toFixed(3));
+  setEntry(v){ if (S.gradEntry===v) return;
+    /* نفس منطق تبويب C136: لو الأرقام تراكمية والمجموع أكبر من وزن الركام الجاف، تُقرأ كما هي ولا تُجمع مرة ثانية */
+    let den = null; try { const c = calc(); den = c && c.dryAgg > 0 ? c.dryAgg : null; } catch(e){}
+    const vals = S.gradRows.map(r => num(r.ret)).filter(n => n != null);
+    const sum = vals.reduce((a,b) => a+b, 0);
+    let nonDec = vals.some(x => x > 0); for (let i=1; i<vals.length; i++) { if (vals[i] < vals[i-1] - 1e-9) { nonDec = false; break; } }
+    const f = x => String(+x.toFixed(3));
+    if (v === 'cumulative' && nonDec && den != null && sum > den * (1 + 1e-9)) { S.gradEntry = v; mount(); return; }
+    if (v !== 'cumulative' && !nonDec) { S.gradEntry = v; mount(); return; }
+    let acc=0, prev=0;
     S.gradRows.forEach(r=>{ const n=num(r.ret); if(n==null) return; if(v==='cumulative'){ acc+=n; r.ret=f(acc); } else { r.ret=f(n-prev); prev=n; } });
     S.gradEntry=v; mount(); },
   setSet(key){

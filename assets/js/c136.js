@@ -8,6 +8,10 @@ const TYPES = { fine:'ركام ناعم', coarse:'ركام خشن', combined:'ت
 /* الفتحة (مم) هي البيان الوحيد للمنخل؛ الاسم يتولد منها (37.5 mm أو 600 µm) ولا يُدخل يدويا */
 const cleanNum = v => String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '');
 const lbl = o => { const n = parseFloat(o); if (!(n > 0)) return ''; return n < 1 ? (+(n * 1000).toPrecision(6)) + ' µm' : (+n.toPrecision(6)) + ' mm'; };
+/* عرض الكتل: رقمين عشريين بلا كسور عائمة (الحساب الداخلي يبقى كامل الدقة) */
+const r2 = v => (v == null || !isFinite(v)) ? '-' : String(+Number(v).toFixed(2));
+/* هل سلسلة الأرقام لا تنازلية؟ (شكل القراءة التراكمية) */
+const nonDec = a => { for (let i = 1; i < a.length; i++) { if (a[i] < a[i - 1] - 1e-9) return false; } return a.some(v => v > 0); };
 const fixNames = L => (L||[]).forEach(r => { if ((r.open == null || r.open === '') && r.name) { const f = (K.sieves.names||[]).find(x => String(x[0]).trim() === String(r.name).trim()); if (f) r.open = f[1]; } if (r.open != null && r.open !== '') r.name = lbl(r.open) || r.name; });
 function newRow(name, open){ return { name: lbl(open) || '', open: open==null?'':open, ret:'', area:'' }; }
 function newMat(n){ return { name: n||('خامة '+(S.materials.length+1)), type:'fine', nmas:'', entry:'individual', A:'', B:'', pan:'', wash:false,
@@ -15,11 +19,21 @@ function newMat(n){ return { name: n||('خامة '+(S.materials.length+1)), type
 
 function sortedRows(m){ return m.rows.map((r,i)=>({r,i})).filter(x=>num(x.r.open)!=null).sort((a,b)=>num(b.r.open)-num(a.r.open)); }
 
-/* تحويل القيم المُدخلة عند تغيير طريقة التسجيل ليبقى الناتج نفسه */
+/* تحويل القيم المُدخلة عند تغيير طريقة التسجيل ليبقى الناتج نفسه.
+   حالة خاصة: لو الأرقام مُدخلة تراكميًا والمستخدم كان على وضع «على كل منخل»، فمجموعها يزيد عن كتلة العينة A
+   (مستحيل كأوزان فردية). في هذه الحالة تُقرأ كما هي ولا تُجمع مرة ثانية، وهو سبب ظهور محجوز أكبر من 100% ومار سالب. */
 function convEntry(m, to){
-  const rs = sortedRows(m); let acc = 0, prev = 0; const f = x => String(+x.toFixed(3));
-  rs.forEach(({r}) => { const v = num(r.ret); if (v == null) return;
-    if (to === 'cumulative') { acc += v; r.ret = f(acc); } else { r.ret = f(v - prev); prev = v; } });
+  const rs = sortedRows(m), vals = rs.map(({r}) => num(r.ret)).filter(v => v != null);
+  const A = num(m.A), sum = vals.reduce((a, b) => a + b, 0), f = x => String(+x.toFixed(3));
+  m.entryNote = '';
+  if (!vals.length) return;
+  if (to === 'cumulative') {
+    if (nonDec(vals) && A > 0 && sum > A * (1 + 1e-9)) { m.entryNote = 'cum'; return; }
+    let acc = 0; rs.forEach(({r}) => { const v = num(r.ret); if (v == null) return; acc += v; r.ret = f(acc); });
+    return;
+  }
+  if (!nonDec(vals)) { m.entryNote = 'ind'; return; }
+  let prev = 0; rs.forEach(({r}) => { const v = num(r.ret); if (v == null) return; r.ret = f(v - prev); prev = v; });
 }
 function calcMat(m){
   const A = num(m.A), Bm = m.wash ? num(m.B) : A, pan = num(m.pan) || 0;
@@ -35,6 +49,12 @@ function calcMat(m){
     cum += ind; sumRet += ind;
     out.rows[i] = { ind, cum, pctRet: ind/A*100, cumPct: cum/A*100, pass: 100 - cum/A*100 };
   });
+  // اتساق طريقة التسجيل: المحجوز لا يزيد عن كتلة العينة
+  if (m.entry === 'cumulative') {
+    if (prevCumIn > A + 1e-6) out.warn.push(`المحجوز التراكمي الأخير ${r2(prevCumIn)} جم أكبر من كتلة العينة ${r2(A)} جم — راجع الأرقام.`);
+  } else if (sumRet > A + 1e-6) {
+    out.warn.push(`مجموع المحجوز ${r2(sumRet)} جم أكبر من كتلة العينة ${r2(A)} جم — يبدو أن الأرقام مُدخلة تراكميًا. اضغط «المحجوز التراكمي».`);
+  }
   // 8.7 فقد التنخيل: على كتلة العينة المنخّلة (بعد الغسيل إن وُجد)
   if (Bm > 0) {
     const total = sumRet + pan;
@@ -121,7 +141,7 @@ function matHtml(m, mi){
     <button class="tb-btn" onclick="C136.addRow(${mi})">+ منخل</button>
     <button class="tb-btn" onclick="C136.addFM(${mi})">إضافة مناخل معامل النعومة (${K.fmSieves.src.split(' ')[0]})</button>
     <button class="tb-btn warn" onclick="C136.delMat(${mi})">حذف الخامة</button></div>
-   <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl"><thead><tr>
+   <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl elk-wide"><thead><tr>
     <th>الفتحة (مم)</th><th>${m.entry==='cumulative'?'المحجوز التراكمي (جم)':'المحجوز (جم)'}</th><th>المساحة الفعالة (م²)</th>
     <th>المحجوز (جم)</th><th>% محجوز</th><th>% محجوز تراكمي</th><th>% مار (حسابي)</th><th>% مار (للتقرير)</th><th>حد الحمل (جم)</th>
     ${m.type==='combined' ? limHead(m,mi) : ''}<th class="no-print"></th></tr></thead><tbody>${rowsHtml||'<tr><td colspan="12" class="a-note">لا مناخل بعد.</td></tr>'}</tbody></table></div>
@@ -180,7 +200,7 @@ function recalc(mi){
   const pts = [], lo = [], hi = [];
   let nonConf = 0;
   rs.forEach(({r,i}) => { const x = c.rows && c.rows[i], o = num(r.open); const ri = i;
-    if (x) { set(`c136_ind_${mi}_${ri}`, x.ind); set(`c136_pr_${mi}_${ri}`, x.pctRet.toFixed(1)); set(`c136_cp_${mi}_${ri}`, x.cumPct.toFixed(1));
+    if (x) { set(`c136_ind_${mi}_${ri}`, r2(x.ind)); set(`c136_pr_${mi}_${ri}`, x.pctRet.toFixed(1)); set(`c136_cp_${mi}_${ri}`, x.cumPct.toFixed(1));
       set(`c136_ps_${mi}_${ri}`, x.pass.toFixed(1)); set(`c136_pr2_${mi}_${ri}`, fmtPass(x.pass, o)); pts.push({x:o,y:x.pass}); }
     if (c.load && c.load[ri] != null) set(`c136_ld_${mi}_${ri}`, c.load[ri].toFixed(0));
     if (m.type==='combined') { const L = limFor(m, o); if (L) { set(`c136_lo_${mi}_${ri}`, L.lo==null?'-':L.lo); set(`c136_hi_${mi}_${ri}`, L.hi==null?'-':L.hi);
@@ -189,6 +209,8 @@ function recalc(mi){
   let msg = '';
   if (unsorted) msg += '<div class="a-warn">المناخل غير مرتبة من الأخشن للأنعم؛ الحساب يرتبها تلقائيًا حسب الفتحة.</div>';
   (c.warn||[]).forEach(w => msg += `<div class="a-warn">${w}</div>`); (c.ok||[]).forEach(w => msg += `<div class="a-ok">${w}</div>`);
+  if (m.entryNote === 'cum') msg += '<div class="a-demo">الأرقام كانت مُدخلة تراكميًا بالفعل، فقُرئت على وضع «المحجوز التراكمي» دون جمع مرة أخرى.</div>';
+  if (m.entryNote === 'ind') msg += '<div class="a-demo">الأرقام كانت أوزانًا فردية بالفعل، فقُرئت على وضع «المحجوز على كل منخل» دون طرح.</div>';
   if (m.type==='combined' && m.limitSrc!=='none') msg += '<div class="a-demo">حدود المقارنة هنا ' + (m.limitSrc==='manual' ? 'مدخل مستخدم بدون مصدر.' : (m.limitSrc.startsWith('g:')?'من '+getProfile().nameAr+' (جدول 13 من الدليل).':'من بروفايل طائف (حدود تقرير ACES).')) + '</div>';
   box.innerHTML = msg;
   const sum = document.getElementById('c136_sum_'+mi);
@@ -209,14 +231,14 @@ function drawChart(mi, pts, lo, hi){
   if (hi.length) ds.push({ label:T('أقصى'), data:hi, borderColor:'#c0392b', borderDash:[5,4], pointRadius:2 });
   const key = mi; if (charts[key]) charts[key].destroy();
   charts[key] = new Chart(cv, { type:'line', data:{ datasets: ds }, options:{ animation:false, maintainAspectRatio:false, parsing:false,
-    scales:{ x:{ type:'logarithmic', title:{display:true,text:T('فتحة المنخل (مم)')}, afterBuildTicks:(ax)=>{ ax.ticks = pts.map(p=>({value:p.x})); }, ticks:{ callback:(v)=>String(v) } }, y:{ min:0, max:100, title:{display:true,text:T('% مار')} } } } });
+    scales:{ x:{ type:'logarithmic', title:{display:true,text:T('فتحة المنخل (مم) — مقياس لوغاريتمي')}, afterBuildTicks:(ax)=>{ ax.ticks = pts.map(p=>({value:p.x})); }, ticks:{ autoSkip:true, maxRotation:0, font:{ size:9 }, callback:(v)=>String(v) } }, y:{ min:0, max:100, title:{display:true,text:T('% مار')} } } } });
 }
 function rpt(mi, m, c, rs, nonConf){
   const p = getProfile(), el = document.getElementById('c136_rpt_'+mi);
   const lim = m.type==='combined' && m.limitSrc!=='none';
   let body = rs.map(({r,i}) => { const x = c.rows && c.rows[i]; if (!x) return '';
     const L = lim ? limFor(m, num(r.open)) : null;
-    return `<tr><td>${esc(lbl(r.open) || r.name)}</td>${m.entry==='cumulative'?`<td>${+x.cum.toFixed(3)}</td>`:''}<td>${+x.ind.toFixed(3)}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
+    return `<tr><td>${esc(lbl(r.open) || r.name)}</td>${m.entry==='cumulative'?`<td>${r2(x.cum)}</td>`:''}<td>${r2(x.ind)}</td><td>${x.pctRet.toFixed(1)}</td><td>${fmtPass(x.pass, num(r.open))}</td>${lim?`<td>${L&&L.lo!=null?L.lo:'-'}</td><td>${L&&L.hi!=null?L.hi:'-'}</td>`:''}</tr>`; }).join('');
   el.innerHTML = `<h2>Sieve Analysis Report — ${esc(m.name)} (${RE.c136Types[m.type]})</h2>
    ${RE.trio(K.edition + ' — Sieve Analysis', 'C136 ' + K.lossLimitPct.src + ' (loss), ' + K.rounding.src9 + ' (percentages), ' + K.rounding.passingIntegerSrc + ' (rounding), 9.2/' + K.rounding.fmSrc + ' (FM)')}
    <div class="rpt-trio"><div>Project: ${esc(S.project)||'-'}</div><div>Source: ${esc(S.source)||'-'}</div><div>Date: ${esc(S.date)||'-'}</div><div>Tested by: ${esc(S.tester)||'-'}</div>
@@ -263,10 +285,10 @@ window.C136 = {
   top(k,v){ S[k]=v; saveTab('C136'); S.materials.forEach((m,mi)=>recalc(mi)); },
   addMat(){ S.materials.push(newMat()); applySieves(); render(); saveTab('C136'); },
   delMat(mi){ if(!confirm('حذف الخامة؟')) return; S.materials.splice(mi,1); render(); saveTab('C136'); },
-  mat(mi,k,v,rerender){ if (k==='entry' && S.materials[mi].entry!==v) convEntry(S.materials[mi], v); S.materials[mi][k]=v; if (rerender) render(); else recalc(mi); },
+  mat(mi,k,v,rerender){ const m=S.materials[mi]; if (k==='entry' && m.entry!==v) convEntry(m, v); else if (k!=='entry') m.entryNote=''; m[k]=v; if (rerender) render(); else recalc(mi); },
   addRow(mi){ S.materials[mi].rows.push(newRow()); render(); },
   delRow(mi,ri){ S.materials[mi].rows.splice(ri,1); render(); },
-  row(mi,ri,k,v){ const r=S.materials[mi].rows[ri]; r[k]=v; if(k==='open') r.name=lbl(v); recalc(mi); },
+  row(mi,ri,k,v){ const r=S.materials[mi].rows[ri]; S.materials[mi].entryNote=''; r[k]=v; if(k==='open') r.name=lbl(v); recalc(mi); },
   man(mi,o,k,v){ const m=S.materials[mi]; (m.manual[o]=m.manual[o]||{})[k]=v; recalc(mi); },
   addFM(mi){ const m=S.materials[mi]; K.fmSieves.mm.forEach(o => { if (!m.rows.some(r=>num(r.open)===o)) { const n = K.sieves.names.find(x=>x[1]===o); m.rows.push(newRow('', o)); } });
     m.rows.sort((a,b)=>(num(b.open)||0)-(num(a.open)||0)); render(); }
@@ -284,7 +306,7 @@ TAB_HOOKS.C136 = {
   onShow(){ if (!document.getElementById('c136_mats')) { document.getElementById('sectionC136').innerHTML = html(); render(); } },
   onProfile(){ if (document.getElementById('c136_mats')) render(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
-  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' }, s); if(!S.sieves) S.sieves=[]; if(S.sieveSet==null) S.sieveSet=''; fixNames(S.sieves); S.materials.forEach(m=>fixNames(m.rows)); document.getElementById('sectionC136').innerHTML = html(); render(); },
+  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' }, s); if(!S.sieves) S.sieves=[]; if(S.sieveSet==null) S.sieveSet=''; fixNames(S.sieves); S.materials.forEach(m=>{ fixNames(m.rows); m.entryNote=''; }); document.getElementById('sectionC136').innerHTML = html(); render(); },
   reset(){ S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' }; document.getElementById('sectionC136').innerHTML = html(); render(); },
   isDone(){ return S.materials.some(m => { const c = calcMat(m); return c.rows && Object.values(c.rows).some(Boolean); }); },
   /* مثال تجريبي: أرقام توضيحية فقط، وليست نتيجة اختبار فعلية */
