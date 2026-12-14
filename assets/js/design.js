@@ -165,17 +165,31 @@ const PROJ_GRADES = {
 const PROJ_GRADES_NOTE = 'ملاحظة على الجدول: المار في منخل 0.075 لا يزيد عن المار في منخل 0.425.';
 
 /* المواد المتاحة للتجربة: مكتبة الخامات المحفوظة + خامات الخلطة + خامات تبويب التحليل المنخلي (بأرقام فقط) */
+/* اسم المادة المعروض: الاسم اللي محمد كتبه في المنصة زي ما هو، ولو فاضي أو اسم افتراضي (خامة ١ / Aggregate ١)
+   يُستعمل اسم مقاس الخامة: الحجم الاسمي الأقصى إن وجد، وإلا أكبر منخل في تحليلها. */
+function tryLabel(name, pass, meta){
+  const n = String(name == null ? '' : name).trim(), mm = meta || {};
+  const generic = !n || /^خامة\s*\d+$/.test(n) || /^خامة جديدة$/.test(n) || /^aggregate\s*\d+$/i.test(n);
+  if (!generic) return n;
+  if (mm.nmas) return 'مقاس ' + mm.nmas + ' مم';
+  const t = { fine:'ركام ناعم', coarse:'ركام خشن', combined:'تدرج مخلوط' }[mm.type];
+  const ks = Object.keys(pass || {}).map(k => parseFloat(k)).filter(v => v > 0).sort((a, b) => b - a);
+  if (ks.length) return 'مقاس ' + (+ks[0].toPrecision(6)) + ' مم';
+  return t || n || 'مادة';
+}
 function tryCands(){
   const out = [], seen = {};
-  const add = (name, pass, src) => {
+  const add = (name, pass, src, meta) => {
     const nm = String(name == null ? '' : name).trim();
     if (!nm || seen[nm] || !pass) return;
     if (!Object.keys(pass).some(k => num(pass[k]) != null)) return;
-    seen[nm] = 1; out.push({ name:nm, pass, src });
+    seen[nm] = 1; out.push({ name:nm, label:tryLabel(nm, pass, meta), pass, src });
   };
   LIB.mats.forEach(m => add(m.name, m.pass, 'مكتبة'));
   S.stock.forEach(s => add(s.name, s.pass, 'خلطة'));
-  try { (window.C136_PASSING ? window.C136_PASSING() : []).forEach(m => add(m.name, m.pass, 'C136')); } catch (e) {}
+  try { (window.C136_PASSING ? window.C136_PASSING() : []).forEach(m => add(m.name, m.pass, 'C136', { nmas:m.nmas, type:m.type })); } catch (e) {}
+  const used = {};
+  out.forEach(c => { if (used[c.label]) { used[c.label]++; c.label = c.label + ' (' + used[c.label] + ')'; } else used[c.label] = 1; });
   return out;
 }
 function tryMat(name){ const n = String(name == null ? '' : name).trim(); return tryCands().find(c => c.name === n) || null; }
@@ -198,7 +212,7 @@ function tryCalc(){
   act.forEach(x => Object.keys(x.m.pass || {}).forEach(k0 => push(key(k0), k0)));
   const rows = [...map.values()].sort((a, b) => parseFloat(b.k) - parseFloat(a.k)).map(r => {
     const cells = act.map(x => { const e = Object.entries(x.m.pass || {}).find(([ek]) => key(ek) === r.k); return e ? num(e[1]) : null; });
-    const miss = act.filter((x, i) => cells[i] == null).map(x => x.it.name);
+    const miss = act.filter((x, i) => cells[i] == null).map(x => (x.m && x.m.label) || x.it.name);
     const comb = (total > 0 && !miss.length) ? cells.reduce((a, v, i) => a + v * act[i].pct / total, 0) : null;
     const lim = pj ? (pj.rows[r.k] ? { lo:pj.rows[r.k][0], hi:pj.rows[r.k][1] } : null) : specFor({ k:r.k, sieve:r.sieve });
     let st = '-';
@@ -215,7 +229,7 @@ function tryResults(){
   if (!act.length) { host.innerHTML = '<div class="a-note">أدخل نسبة لكل مادة مشمولة في التجربة.</div>'; if (tryChart) { tryChart.destroy(); tryChart = null; } return; }
   const off = Math.abs(total - 100) > 1e-6;
   const inN = rows.filter(r => r.st === 'in').length, outN = rows.filter(r => r.st === 'out').length;
-  const head = `<tr><th>المنخل (مم)</th>${act.map(x => `<th class="try-matcol">${esc(x.it.name)}<br><span class="a-note">${esc(x.it.pct)}%</span></th>`).join('')}<th>% مار مجمّع</th><th>أدنى</th><th>أقصى</th><th>الحالة</th></tr>`;
+  const head = `<tr><th>المنخل (مم)</th>${act.map(x => `<th class="try-matcol">${esc((x.m && x.m.label) || x.it.name)}<br><span class="a-note">${esc(x.it.pct)}%</span></th>`).join('')}<th>% مار مجمّع</th><th>أدنى</th><th>أقصى</th><th>الحالة</th></tr>`;
   const body = rows.map(r => {
     const cls = r.st === 'in' ? 'try-in' : (r.st === 'out' ? 'try-out' : (r.miss.length ? 'try-gap' : ''));
     const stTxt = r.st === 'in' ? 'داخل الحد' : (r.st === 'out' ? 'خارج الحد'
@@ -232,20 +246,34 @@ function tryResults(){
    ${off ? `<div class="a-warn">مجموع النسب ${total.toFixed(2)}% لا يساوي 100% — حُسب الناتج بالتناسب على إجمالي ${total.toFixed(2)}%.</div>` : ''}
    ${note075}
    <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl elk-wide"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-   <div class="a-note">الحدود: ${pj ? esc(pj.name) + ' — جدول صورة المشروع' : (S.gradingKey ? 'التدرج المختار في التبويب' : 'لا حدود مختارة')}. ${pj ? PROJ_GRADES_NOTE : ''}</div>`;
+   <div class="a-note">الحدود: ${pj ? esc(pj.name) + ' — جدول صورة المشروع' : (S.gradingKey ? 'التدرج المختار في التبويب' : 'لا حدود مختارة')}. ${pj ? PROJ_GRADES_NOTE : ''}</div>
+   <div class="a-note">الرسم: منحنى لكل مادة بلونها، والمنحنى المجمّع خط تخين، وخطي الحدود متقطّعين. اضغط على أي اسم في مفتاح الرسم لإخفاء منحناه أو إرجاعه.</div>`;
   const cv = g('ds_trych');
   if (cv && typeof Chart !== 'undefined') {
     if (tryChart) tryChart.destroy();
+    /* منحنى لكل مادة على حدة + المنحنى المجمّع (خط تخين) + خطي الحدود. المفتاح فوق الرسم يخفي أي منحنى ويرجّعه،
+       والمادة اللي تتشال علامة صحها بتخرج من act فتختفي من الرسم والجدول معًا. */
+    const MCOL = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#17becf', '#bcbd22', '#e377c2', '#7f7f7f', '#a55194'];
+    const passOf = (m, k) => { const e = Object.entries(m.pass || {}).find(([ek]) => key(ek) === k); return e ? num(e[1]) : null; };
+    const matSets = act.map((x, i) => ({
+      label: ((x.m && x.m.label) || x.it.name) + ' ' + x.it.pct + '%',
+      data: rows.map(r => { const v = passOf(x.m, r.r.k); return v == null ? null : { x:parseFloat(r.r.k), y:v }; }).filter(Boolean),
+      borderColor: MCOL[i % MCOL.length], backgroundColor: MCOL[i % MCOL.length],
+      borderWidth: 1.5, pointRadius: 2, pointHoverRadius: 4, tension: 0, spanGaps: true }));
     const pts = rows.filter(r => r.comb != null).map(r => ({ x:parseFloat(r.r.k), y:r.comb }));
     const lo = rows.filter(r => r.lim && r.lim.lo != null).map(r => ({ x:parseFloat(r.r.k), y:r.lim.lo }));
     const hi = rows.filter(r => r.lim && r.lim.hi != null).map(r => ({ x:parseFloat(r.r.k), y:r.lim.hi }));
-    tryChart = new Chart(cv, { type:'line', data:{ datasets:[
-      { label:'% مار مجمّع', data:pts, borderColor:'#2f4b75', backgroundColor:'#2f4b75', tension:0 },
-      { label:'أدنى', data:lo, borderColor:'#c0392b', borderDash:[5,4], pointRadius:0 },
-      { label:'أقصى', data:hi, borderColor:'#c0392b', borderDash:[5,4], pointRadius:0 } ] },
+    const narrow = (cv.clientWidth || cv.parentElement && cv.parentElement.clientWidth || 0) < 560;
+    tryChart = new Chart(cv, { type:'line', data:{ datasets: matSets.concat([
+      { label:T('% مار مجمّع'), data:pts, borderColor:'#2f4b75', backgroundColor:'#2f4b75', borderWidth:4, pointRadius:3, tension:0 },
+      { label:T('أدنى'), data:lo, borderColor:'#c0392b', borderDash:[5,4], borderWidth:1.5, pointRadius:0 },
+      { label:T('أقصى'), data:hi, borderColor:'#c0392b', borderDash:[5,4], borderWidth:1.5, pointRadius:0 } ]) },
       options:{ animation:false, maintainAspectRatio:false, parsing:false,
-        scales:{ x:{ type:'logarithmic', title:{ display:true, text:T('فتحة المنخل (مم) — مقياس لوغاريتمي') }, afterBuildTicks:ax => { ax.ticks = rows.map(r => ({ value:parseFloat(r.r.k) })); }, ticks:{ autoSkip:true, maxRotation:0, font:{ size:9 }, callback:v => String(v) } },
-                 y:{ min:0, max:100, title:{ display:true, text:T('% مار') } } } } });
+        plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:16, boxHeight:3, font:{ size:10 }, usePointStyle:true, pointStyle:'line', padding:8 } },
+          tooltip:{ callbacks:{ label:c2 => c2.dataset.label + ': ' + (c2.parsed.y == null ? '-' : (+c2.parsed.y).toFixed(1)) + '%' } } },
+        scales:{ x:{ type:'logarithmic', title:{ display:true, text:T('فتحة المنخل (مم) — مقياس لوغاريتمي') }, afterBuildTicks:ax => { ax.ticks = rows.map(r => ({ value:parseFloat(r.r.k) })); },
+            ticks:{ autoSkip:true, maxRotation:narrow ? 60 : 0, minRotation:narrow ? 60 : 0, font:{ size:narrow ? 8 : 9 }, callback:v => String(v) } },
+          y:{ min:0, max:100, title:{ display:true, text:T('% مار') } } } } });
   }
 }
 function tryRender(){
@@ -256,7 +284,7 @@ function tryRender(){
   const cs = tryCands();
   const rowsH = (S.try || []).map((it, i) => {
     const ok = !!tryMat(it.name);
-    const opts = cs.map(c => `<option value="${esc(c.name)}"${c.name === it.name ? ' selected' : ''}>${esc(c.name)} — ${esc(c.src)}</option>`).join('');
+    const opts = cs.map(c => `<option value="${esc(c.name)}"${c.name === it.name ? ' selected' : ''}>${esc(c.label)} — ${esc(c.src)}</option>`).join('');
     return `<tr style="${it.on ? '' : 'opacity:.45'}">
       <td><input type="checkbox" ${it.on ? 'checked' : ''} onchange="DESIGN.tryOn(${i},this.checked)" title="مشمولة في الحساب"></td>
       <td><select class="try-sel" onchange="DESIGN.tryName(${i},this.value)">${ok ? '' : `<option value="${esc(it.name)}" selected>${esc(it.name)} (غير موجودة)</option>`}${opts}</select></td>
@@ -269,7 +297,7 @@ function tryRender(){
      <div class="a-note">${S.tryGrade ? PROJ_GRADES_NOTE : (S.gradingKey ? 'الحدود من التدرج المختار في التبويب.' : 'اختر حدود التدرج فوق، أو اختر درجة من جدول المشروع.')}</div></div></div>
    <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl elk-wide"><thead><tr><th>مشمولة</th><th>المادة</th><th>النسبة %</th><th></th></tr></thead><tbody>${rowsH || '<tr><td colspan="4" class="a-note">لا توجد مواد بأرقام. أدخل الخامات في «التدرج لكل خامة» أعلاه أو في مكتبة الخامات.</td></tr>'}</tbody></table></div>
    <div id="ds_tryres" style="margin-top:10px"></div>
-   <div style="height:300px;margin-top:10px"><canvas id="ds_trych"></canvas></div>`;
+   <div style="height:340px;margin-top:10px"><canvas id="ds_trych"></canvas></div>`;
   tryResults();
 }
 function libRender(){

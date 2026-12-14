@@ -299,7 +299,7 @@ window.C136_PASSING = function(){
     const c = calcMat(m), pass = {};
     m.rows.forEach((r, ri) => { const o = num(r.open), x = c.rows && c.rows[ri];
       if (o != null && x) pass[String(o)] = String(Math.round(x.pass * 10) / 10); });
-    return { name: m.name, type: m.type, pass };
+    return { name: m.name, type: m.type, nmas: m.nmas, pass };
   }).filter(m => Object.keys(m.pass).length);
 };
 TAB_HOOKS.C136 = {
