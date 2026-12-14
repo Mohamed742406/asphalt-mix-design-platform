@@ -302,6 +302,17 @@ window.C136_PASSING = function(){
     return { name: m.name, type: m.type, nmas: m.nmas, pass };
   }).filter(m => Object.keys(m.pass).length);
 };
+/* حالة كل خامة في التبويب: جاهزة (لها نسب مار محسوبة) ولا لأ وليه — يستخدمها تبويب التدرج المجمع */
+window.C136_INFO = function(){
+  return S.materials.map(m => {
+    const c = calcMat(m);
+    const ready = !!(c.rows && Object.values(c.rows).some(Boolean));
+    const hasData = (m.rows || []).some(r => num(r.open) != null || String(r.ret).trim() !== '');
+    let why = '';
+    if (!ready) why = (!(num(m.A) > 0)) ? 'كتلة العينة A فاضية' : (hasData ? 'الأوزان ناقصة على منخل أو أكثر' : 'مفيش أوزان محجوز');
+    return { name:m.name, type:m.type, nmas:m.nmas, ready, hasData, why };
+  });
+};
 TAB_HOOKS.C136 = {
   onShow(){ if (!document.getElementById('c136_mats')) { document.getElementById('sectionC136').innerHTML = html(); render(); } },
   onProfile(){ if (document.getElementById('c136_mats')) render(); },

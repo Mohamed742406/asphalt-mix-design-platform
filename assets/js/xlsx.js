@@ -26,6 +26,7 @@ async function ensureExcelJS(){
   try { await loadScript('assets/exceljs-fix.js'); await loadScript('assets/exceljs.min.js'); } catch (e) { return false; }
   return typeof ExcelJS !== 'undefined';
 }
+window.ensureExcelJS = ensureExcelJS;
 window.tabExcel = async function(tab){
   if (!(await ensureExcelJS())) { alert('مكتبة الإكسيل غير محمّلة.'); return; }
   const sec = document.getElementById('section' + tab);

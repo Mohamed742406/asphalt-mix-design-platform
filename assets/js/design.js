@@ -24,6 +24,7 @@ function gradingOptions(){
   if (p.projects) Object.entries(p.projects).forEach(([k,v]) => o.push({ k:'p:'+k, label:v.nameAr, kind:'taif' }));
   if (p.projects && window.ASPH_PROFILES && ASPH_PROFILES.mot && ASPH_PROFILES.mot.gradings) Object.entries(ASPH_PROFILES.mot.gradings.items).forEach(([k,v]) => o.push({ k:'x:'+k, label:v.nameAr+' ('+v.nmsMm+' مم) — جدول 13 دليل وزارة النقل', kind:'xmot', layer:k.startsWith('base')?'base':'surface' }));
   LIB.tables.forEach(t => o.push({ k:'t:'+t.id, label:t.name+' (مخصص)', kind:'utable' }));
+  Object.entries(PROJ_GRADES).forEach(([k,v]) => o.push({ k:'pg:'+k, label:v.name+' — جدول صورة المشروع', kind:'proj' }));
   o.push({ k:'custom', label:'حدود يدخلها المستخدم (بدون مصدر)', kind:'custom' });
   return o;
 }
@@ -34,6 +35,7 @@ function specRows(){
   if (c.kind === 'xmot') { const mg = ASPH_PROFILES.mot.gradings, it = mg.items[c.k.slice(2)]; return { rows: it.rows.map(r => ({ sieve:r.sieve, spec:r.spec })), src: 'دليل وزارة النقل السعودية 2020: ' + (it.src || mg.src), asph: it.asphaltPct || null, name: it.nameAr }; }
   if (c.kind === 'taif') { const pr = p.projects[c.k.slice(2)]; return { rows: pr.gradation.map(r => ({ sieve:r.sieve, spec:r.spec, printed:r.jmfLimits, jmfSrc:r.jmf, tol:r.tol })), src: pr.src, name: pr.nameAr, note: pr.qualityNote }; }
   if (c.kind === 'utable') { const t = findTbl(c.k.slice(2)); if (!t) return { rows:[], src:'', name:'-' }; return { rows: t.rows.map(r => ({ sieve:r.sieve, spec:[num(r.lo), num(r.hi)] })), src:'جدول تدرج مخصص بإدخال المستخدم (بدون مصدر خارجي)', name:t.name }; }
+  if (c.kind === 'proj') { const pg = PROJ_GRADES[c.k.slice(3)]; if (!pg) return { rows:[], src:'', name:'-' }; return { rows: Object.keys(pg.rows).map(sv => ({ sieve:sv, spec:pg.rows[sv] })), src:'جدول التدرج من صورة المشروع — '+pg.name, name:pg.name, note:PROJ_GRADES_NOTE }; }
   return { rows:[], src:'مدخل مستخدم بدون مصدر', name:'مخصص' };
 }
 function tolFor(sieve){ // تسامح JMF لكل منخل: من جدول 21 فقط عند اختيار تدرج الدليل
@@ -77,6 +79,7 @@ function htmlComb(){
     <button class="tb-btn" onclick="DESIGN.trySync()">تحديث قائمة المواد</button>
     <button class="tb-btn" onclick="DESIGN.tryAdd()">+ مادة</button>
     <button class="tb-btn" onclick="DESIGN.tryClear()">تفريغ النسب</button>
+    <button class="tb-btn" onclick="DESIGN.tryExcel()">تصدير إكسل بالنتايج</button>
     <button class="tb-btn" onclick="DESIGN.tryApply()">تثبيت في الخلطة</button></div>
    <div id="ds_try"></div></div>
   <div class="report-sheet" id="ds_rpt"></div>`;
@@ -125,6 +128,7 @@ function table(){
 }
 function messages(){
   const c = current(), sr = specRows(), m = [];
+  if (S.pullNote) m.push(`<div class="a-ok">${esc(S.pullNote)}</div>`);
   const tot = S.stock.reduce((a,s)=>a+(num(s.pct)||0),0);
   if (S.stock.length && Math.abs(tot-100) > 1e-6) m.push(`<div class="a-warn">مجموع نسب الخلط ${tot.toFixed(2)}% (يجب 100%).</div>`);
   if (c) { m.push(`<div class="a-demo">المصدر: ${esc(sr.src)}</div>`);
@@ -206,15 +210,15 @@ function tryCalc(){
   const act = tryActive(), total = act.reduce((a, x) => a + x.pct, 0);
   const pj = (S.tryGrade && PROJ_GRADES[S.tryGrade]) ? PROJ_GRADES[S.tryGrade] : null;
   const map = new Map();
-  const push = (k, sieve) => { if (k && !map.has(k)) map.set(k, { k, sieve }); };
-  if (pj) Object.keys(pj.rows).forEach(k => push(key(k), k));
-  else specRows().rows.forEach(r => push(key(r.sieve), r.sieve));
+  const push = (k, sieve, spec) => { if (k && !map.has(k)) map.set(k, { k, sieve, spec:spec || null }); };
+  if (pj) Object.keys(pj.rows).forEach(k => push(key(k), k, pj.rows[k]));
+  else specRows().rows.forEach(r => push(key(r.sieve), r.sieve, r.spec));
   act.forEach(x => Object.keys(x.m.pass || {}).forEach(k0 => push(key(k0), k0)));
   const rows = [...map.values()].sort((a, b) => parseFloat(b.k) - parseFloat(a.k)).map(r => {
     const cells = act.map(x => { const e = Object.entries(x.m.pass || {}).find(([ek]) => key(ek) === r.k); return e ? num(e[1]) : null; });
     const miss = act.filter((x, i) => cells[i] == null).map(x => (x.m && x.m.label) || x.it.name);
     const comb = (total > 0 && !miss.length) ? cells.reduce((a, v, i) => a + v * act[i].pct / total, 0) : null;
-    const lim = pj ? (pj.rows[r.k] ? { lo:pj.rows[r.k][0], hi:pj.rows[r.k][1] } : null) : specFor({ k:r.k, sieve:r.sieve });
+    const lim = r.spec ? { lo:r.spec[0], hi:r.spec[1] } : (pj ? null : specFor({ k:r.k, sieve:r.sieve }));
     let st = '-';
     if (comb != null && lim && (lim.lo != null || lim.hi != null))
       st = ((lim.lo == null || comb >= lim.lo - 1e-9) && (lim.hi == null || comb <= lim.hi + 1e-9)) ? 'in' : 'out';
@@ -255,11 +259,15 @@ function tryResults(){
        والمادة اللي تتشال علامة صحها بتخرج من act فتختفي من الرسم والجدول معًا. */
     const MCOL = ['#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#8c564b', '#17becf', '#bcbd22', '#e377c2', '#7f7f7f', '#a55194'];
     const passOf = (m, k) => { const e = Object.entries(m.pass || {}).find(([ek]) => key(ek) === k); return e ? num(e[1]) : null; };
-    const matSets = act.map((x, i) => ({
-      label: ((x.m && x.m.label) || x.it.name) + ' ' + x.it.pct + '%',
+    /* كل مادة مشمولة تترسم حتى لو نسبة الخلط لسه فاضية: المنحنى بتاع تدرجها مش محتاج النسبة.
+       النسبة تظهر في اسم المنحنى لو موجودة، والمنحنى المجمّع وحده هو اللي بيتحسب من النسب. */
+    const PSHAPE = ['circle', 'triangle', 'rect', 'rectRot', 'star', 'crossRot', 'dash', 'line'];
+    const shown = (S.try || []).map((it, i) => ({ it, i, m:tryMat(it.name) })).filter(x => x.it.on && x.m && Object.keys(x.m.pass || {}).length);
+    const matSets = shown.map((x, i) => ({
+      label: ((x.m && x.m.label) || x.it.name) + (num(x.it.pct) != null && num(x.it.pct) > 0 ? ' ' + x.it.pct + '%' : ''),
       data: rows.map(r => { const v = passOf(x.m, r.r.k); return v == null ? null : { x:parseFloat(r.r.k), y:v }; }).filter(Boolean),
-      borderColor: MCOL[i % MCOL.length], backgroundColor: MCOL[i % MCOL.length],
-      borderWidth: 1.5, pointRadius: 2, pointHoverRadius: 4, tension: 0, spanGaps: true }));
+      borderColor: MCOL[i % MCOL.length], backgroundColor: MCOL[i % MCOL.length], pointStyle: PSHAPE[i % PSHAPE.length],
+      borderWidth: 1.5, pointRadius: 3, pointHoverRadius: 5, tension: 0, spanGaps: true }));
     const pts = rows.filter(r => r.comb != null).map(r => ({ x:parseFloat(r.r.k), y:r.comb }));
     const lo = rows.filter(r => r.lim && r.lim.lo != null).map(r => ({ x:parseFloat(r.r.k), y:r.lim.lo }));
     const hi = rows.filter(r => r.lim && r.lim.hi != null).map(r => ({ x:parseFloat(r.r.k), y:r.lim.hi }));
@@ -275,6 +283,18 @@ function tryResults(){
             ticks:{ autoSkip:true, maxRotation:narrow ? 60 : 0, minRotation:narrow ? 60 : 0, font:{ size:narrow ? 8 : 9 }, callback:v => String(v) } },
           y:{ min:0, max:100, title:{ display:true, text:T('% مار') } } } } });
   }
+}
+/* مواد في تبويب «التدرج لكل خامة» (C136) لسه مش داخلة التجربة — تقول للمستخدم السبب بدل ما القايمة تطلع فاضية */
+function tryPendingNote(){
+  let info = [];
+  try { info = window.C136_INFO ? window.C136_INFO() : []; } catch (e) { info = []; }
+  const pend = info.filter(x => !x.ready && x.hasData);
+  const ready = info.filter(x => x.ready).length;
+  if (!info.length) return '<div class="a-warn">مفيش مواد في تبويب «التدرج لكل خامة» (C136). أدخل تدرج كل خامة هناك، وبعدها اضغط «تحديث قائمة المواد».</div>';
+  if (!pend.length) return '';
+  return '<div class="a-warn">مواد في تبويب «التدرج لكل خامة» (C136) لسه مش داخلة التجربة: ' +
+    pend.map(x => esc(x.name || 'بدون اسم') + ' (' + esc(x.why) + ')').join('، ') +
+    '. كمّلها في تبويب C136 ثم اضغط «تحديث قائمة المواد».</div>';
 }
 function tryRender(){
   const host = g('ds_try'); if (!host) return;
@@ -296,6 +316,7 @@ function tryRender(){
   host.innerHTML = `<div class="a-grid mb-2"><div><label>حدود التدرج للمقارنة</label><select onchange="DESIGN.tryGrade(this.value)">${gradeOpts}</select>
      <div class="a-note">${S.tryGrade ? PROJ_GRADES_NOTE : (S.gradingKey ? 'الحدود من التدرج المختار في التبويب.' : 'اختر حدود التدرج فوق، أو اختر درجة من جدول المشروع.')}</div></div></div>
    <div class="table-wrap" style="overflow-x:auto"><table class="a-tbl elk-wide"><thead><tr><th>مشمولة</th><th>المادة</th><th>النسبة %</th><th></th></tr></thead><tbody>${rowsH || '<tr><td colspan="4" class="a-note">لا توجد مواد بأرقام. أدخل الخامات في «التدرج لكل خامة» أعلاه أو في مكتبة الخامات.</td></tr>'}</tbody></table></div>
+   ${tryPendingNote()}
    <div id="ds_tryres" style="margin-top:10px"></div>
    <div style="height:340px;margin-top:10px"><canvas id="ds_trych"></canvas></div>`;
   tryResults();
@@ -570,6 +591,56 @@ window.DESIGN = {
   tryPct(i,v){ S.try[i].pct = v; tryResults(); saveTab('Design'); },
   tryDel(i){ S.try.splice(i,1); tryRender(); saveTab('Design'); },
   tryGrade(v){ S.tryGrade = v; tryRender(); saveTab('Design'); },
+  /* تصدير نتايج التجربة لملف إكسل: نسب الخامات + جدول المناخل (مجمّع، أدنى، أقصى، الحالة) */
+  async tryExcel(){
+    if (!(await window.ensureExcelJS())) { alert('مكتبة الإكسيل غير محمّلة.'); return; }
+    const { act, total, rows, pj } = tryCalc();
+    if (!act.length) { alert('أدخل نسبة لكل مادة مشمولة في التجربة أولًا.'); return; }
+    const HDR = 'FF3A5A8C', CALC = 'FFFFF6CC', CALCF = 'FF7A5C00', IN = 'FFE8F5E9', OUT = 'FFFDE7E7';
+    const wb = new ExcelJS.Workbook();
+    const sh = wb.addWorksheet('Combined Gradation', { views:[{ rightToLeft:true }] });
+    const bord = { top:{style:'thin',color:{argb:'FFCCCCCC'}}, left:{style:'thin',color:{argb:'FFCCCCCC'}}, bottom:{style:'thin',color:{argb:'FFCCCCCC'}}, right:{style:'thin',color:{argb:'FFCCCCCC'}} };
+    const sty = (c, o) => { c.font = { bold:!!o.bold, color:{ argb:o.font || 'FF1A1A1A' }, name:'Segoe UI', size:o.size || 11 };
+      c.alignment = { vertical:'middle', horizontal:o.align || 'right', wrapText:true }; c.border = bord;
+      if (o.fill) c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:o.fill } }; };
+    let r = 1;
+    sh.mergeCells(r, 1, r, 6); let c1 = sh.getCell(r, 1);
+    c1.value = 'التدرج المجمع — نتايج التجربة / Combined Gradation — trial results';
+    sty(c1, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center', size:13 }); r++;
+    const info = [['المشروع / Project', S.project || '-'], ['رقم الخلطة / Mix No.', S.sample || '-'], ['التاريخ / Date', S.date || '-'],
+      ['حدود التدرج / Grading limits', pj ? pj.name + ' — جدول صورة المشروع' : (S.gradingKey ? RE.gradingLabel(current()) : 'لا حدود مختارة')],
+      ['مجموع النسب / Total ratio', total.toFixed(2) + '%' + (Math.abs(total - 100) > 1e-6 ? ' — حُسب الناتج بالتناسب / scaled to 100%' : '')]];
+    info.forEach(([k, v]) => { sh.getCell(r, 1).value = k; sty(sh.getCell(r, 1), { bold:true }); sh.mergeCells(r, 2, r, 6); sh.getCell(r, 2).value = v; sty(sh.getCell(r, 2), {}); r++; });
+    r++;
+    sh.mergeCells(r, 1, r, 6); const hm = sh.getCell(r, 1); hm.value = 'نسب الخامات / Material ratios';
+    sty(hm, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); r++;
+    ['المادة / Material', 'النسبة % / Ratio'].forEach((t, i) => { const c = sh.getCell(r, i + 1); c.value = t; sty(c, { bold:true, fill:CALC, font:CALCF, align:'center' }); });
+    r++;
+    act.forEach(x => { sh.getCell(r, 1).value = (x.m && x.m.label) || x.it.name; sty(sh.getCell(r, 1), {});
+      sh.getCell(r, 2).value = Number(x.pct); sty(sh.getCell(r, 2), { align:'center' }); r++; });
+    r++;
+    sh.mergeCells(r, 1, r, 6); const ht = sh.getCell(r, 1); ht.value = 'نتايج التدرج / Gradation results';
+    sty(ht, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); r++;
+    const head = ['المنخل (مم) / Sieve', ...act.map(x => ((x.m && x.m.label) || x.it.name) + ' ' + x.it.pct + '%'), '% مار مجمّع / Combined % passing', 'أدنى / Min', 'أقصى / Max', 'الحالة / Status'];
+    head.forEach((t, i) => { const c = sh.getCell(r, i + 1); c.value = t; sty(c, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); });
+    r++;
+    rows.forEach(row2 => { sh.getCell(r, 1).value = Number(row2.r.sieve) || row2.r.sieve; sty(sh.getCell(r, 1), { align:'center' });
+      row2.cells.forEach((v, i) => { sh.getCell(r, 2 + i).value = v == null ? '-' : Number(v.toFixed(1)); sty(sh.getCell(r, 2 + i), { align:'center' }); });
+      const cc = sh.getCell(r, 2 + act.length); cc.value = row2.comb == null ? '-' : Number(row2.comb.toFixed(1)); sty(cc, { bold:true, fill:CALC, font:CALCF, align:'center' });
+      sh.getCell(r, 3 + act.length).value = row2.lim && row2.lim.lo != null ? row2.lim.lo : '-';
+      sh.getCell(r, 4 + act.length).value = row2.lim && row2.lim.hi != null ? row2.lim.hi : '-';
+      sty(sh.getCell(r, 3 + act.length), { align:'center' }); sty(sh.getCell(r, 4 + act.length), { align:'center' });
+      const stc = sh.getCell(r, 5 + act.length);
+      stc.value = row2.st === 'in' ? 'داخل الحد / within' : (row2.st === 'out' ? 'خارج الحد / outside' : (row2.miss.length ? 'ناقص / missing' : '—'));
+      sty(stc, { align:'center', bold:row2.st !== '-', fill:row2.st === 'in' ? IN : (row2.st === 'out' ? OUT : null) });
+      r++; });
+    for (let i = 1; i <= 6 + act.length; i++) sh.getColumn(i).width = i === 1 ? 18 : 16;
+    const buf = await wb.xlsx.writeBuffer();
+    const nm = 'Combined-Gradation' + (S.sample ? '-' + String(S.sample).replace(/[\/:*?"<>|]/g, '-') : '') + (S.date ? '-' + S.date : '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = nm + '.xlsx'; a.click();
+  },
   tryApply(){
     const act = tryActive(); if (!act.length) { alert('لا توجد مواد بنسب في التجربة.'); return; }
     const total = act.reduce((a,x) => a + x.pct, 0);
@@ -590,6 +661,7 @@ window.DESIGN = {
     if (!mats.length) { if (!auto) alert('لا توجد خامات بنسب مار محسوبة في تبويب التحليل المنخلي. أدخل كتل المحجوز هناك أولًا.'); return; }
     if (S.stock.length && !auto && !confirm('سيُستبدل ركام الخلطة الحالي بخامات تبويب التحليل المنخلي (تُسحب نسب المار المحسوبة فقط، وتُترك نسب الخلط فارغة لإدخالها). متابعة؟')) return;
     S.stock = mats.map(m => ({ name: m.name, pct: '', pass: Object.assign({}, m.pass) }));
+    S.pullNote = (auto ? 'اتسحبت ' : 'تم سحب ') + S.stock.length + ' مادة من تبويب «التدرج لكل خامة» (C136) بنسب المار المحسوبة — اكتب نسبة كل مادة في الخلطة.';
     all();
   },
   saveCurrent(){

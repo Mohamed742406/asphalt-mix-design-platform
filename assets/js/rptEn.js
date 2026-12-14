@@ -14,6 +14,7 @@ const RE = {
     if (c.kind === 'xmot') return RE.motGrading[c.k.slice(2)] || '-';
     if (c.kind === 'taif') { const pr = (getProfile().projects || {})[c.k.slice(2)]; return pr ? pr.nameEn : '-'; }
     if (c.kind === 'grad') { const it = ((getProfile().gradings || {}).items || {})[c.k.slice(2)]; return it ? (it.nameEn || it.nameAr) : '-'; }
+    if (c.kind === 'proj') return 'Project table — ' + ({I:'Grading I',II:'Grading II',III:'Grading III'}[c.k.slice(3)] || c.k);
     if (c.kind === 'utable') { const t = ((window.DESIGN_LIB ? DESIGN_LIB.get().tables : []) || []).find(x => 't:'+x.id === c.k); return t ? (t.name + ' (custom)') : '-'; }
     return 'User-entered limits (no source)';
   },
