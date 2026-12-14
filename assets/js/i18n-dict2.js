@@ -431,3 +431,17 @@ Object.assign(window.I18N_DICT2,{"ديمو الحرمين":"Haramain demo","تح
 "كل مجموعة (نسبة بيتومين) لها بياناتها وتبقى محفوظة. الزر يطبع تقريرًا كاملًا منفصلًا لكل نسبة.":"Each set (binder content) keeps its own data. The button prints a separate full report for each Pb.","طباعة تقرير منفصل لكل نسبة":"Print a separate report for each Pb",
 "تم الحفظ ورفعه لحساب Google.": "Saved and uploaded to your Google account.", "تم الحفظ على هذا الجهاز.": "Saved on this device.", "تم الحفظ على هذا الجهاز (سجّل الدخول ليتزامن).": "Saved on this device (sign in to sync).", "تعذر الرفع: سيُعاد عند الحفظ التالي.": "Upload failed: it will retry on the next save.", "تم تحميل سجل العملاء من حساب Google.": "Client registry loaded from your Google account.", "مسجّل الدخول: السجل يتزامن مع حساب Google على أي جهاز.": "Signed in: the registry syncs with your Google account on any device.", "غير مسجّل الدخول: السجل على هذا الجهاز حتى تسجّل الدخول.": "Not signed in: the registry stays on this device until you sign in.",
 "نفس اسم العميل":"Same as client"});
+
+/* قائمة مجموعات المناخل في تبويب التحليل المنخلي وتبويب الاستخلاص والتدرج */
+Object.assign(window.I18N_DICT2, {
+'مجموعة المناخل': 'Sieve set',
+'— اختر مجموعة المناخل —': '— Choose a sieve set —',
+'ورقة التحليل المنخلي (١½″ → #٢٠٠)': 'Sieve sheet (1½″ → #200)',
+'ورقة التحليل + مناخل معامل النعومة (9.2)': 'Sieve sheet + fineness-modulus sieves (9.2)',
+'مناخل معامل النعومة فقط (C136 9.2)': 'Fineness-modulus sieves only (C136 9.2)',
+'كل مناخل البروفايل (موحّدة)': 'All profile sieves (merged)',
+'تفريغ القائمة (إدخال يدوي)': 'Clear the list (manual entry)',
+'اختر مجموعة فتتملا أرقام المناخل وحدها، أو أضف المناخل يدويًا من زر «+ إضافة منخل».': 'Choose a set and the sieve sizes fill in by themselves, or add sieves by hand with "+ Add sieve".',
+'القائمة فاضية: أضف المناخل يدويًا من زر «+ إضافة منخل».': 'The list is empty: add sieves by hand with "+ Add sieve".',
+'اختر مجموعة المناخل فتتملا أرقام المناخل وحدها، وتكتب الأوزان فقط. وأيضًا يمكنك إضافة منخل أو حذفه يدويًا، فيتطبق على جدول كل خامة تلقائيًا ليبقى الترتيب موحّدًا.': 'Choose a sieve set and the sieve sizes fill in by themselves; you type the weights only. You can still add or delete a sieve by hand and it applies to every material table so the order stays the same.'
+});

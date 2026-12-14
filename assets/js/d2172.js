@@ -12,7 +12,7 @@ const fixRows = L => (L||[]).forEach(r => { if ((r.open == null || r.open === ''
 const blankRows = () => DEF_SIEVES.map(n => { const o = FHWA_OPEN[n]; return {name:lbl(o), open:String(o), ret:'', lo:'', hi:'', tol:''}; });
 const blank = () => ({ project:'', client:'', loc:'', material:'', sample:'', dateTested:'', date:'', ref:'', tester:'', reportNo:'', specNo:'', nmas:'',
   W1:'', W2:'', W3:'', fC:'', fD:'', W4:'', mm:'direct', G:'', aV1:'', aV2:'', vV2:'', vM1:'', vM2:'', vG1:'', vG2:'', vG3:'', prodControl:false, oac:'', oacTol:'',
-  solvent:'', method:'A', filterType:'', dp:'2', gradRows:blankRows(), gradEntry:'individual', pan:'', preset:'', axis:'log',
+  solvent:'', method:'A', filterType:'', dp:'2', gradRows:blankRows(), gradEntry:'individual', pan:'', preset:'', sieveSet:'', axis:'log',
   c_method:'ASTM D2172 / D2172M', c_prep:'ASTM D3665 / D3665M', c_wash:'', c_dry:'', c_bal:'', c_tech:'', notes:'',
   sig:{ t:['','',''], r:['','',''], a:['','',''] } });
 let S = blank();
@@ -96,6 +96,9 @@ function html(){
   </table>
   <div id="d21_msg"></div>
   <h2>اختبار التدرج</h2>
+  <div class="btn-row no-print" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">مجموعة المناخل</label>
+   <select id="d21_sieveset" onchange="D2172.setSet(this.value)" style="min-width:260px;max-width:100%">${SIEVESETS.selectHtml(S.sieveSet)}</select>
+   <span class="a-note" id="d21_setnote">${SIEVESETS.noteHtml(S.sieveSet)}</span></div>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><label style="font-weight:700;font-size:13px">نوع الخلطة (حدود المواصفة)</label>
    <span id="d21_limname" class="a-note" style="font-weight:700"></span><button class="tb-btn" onclick="D2172.limApply(true)">تحديث الحدود من التدرج المجمع</button><button class="tb-btn" onclick="switchTab('Comb')">فتح التدرج المجمع</button><span class="a-note">الحدود تُختار في تبويب التدرج المجمع فقط وتُقرأ من هناك.</span></div>
   <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label style="font-weight:700;font-size:13px">محور المناخل في رسم التدرج</label>
@@ -172,9 +175,25 @@ window.D2172 = {
   setEntry(v){ if (S.gradEntry===v) return; let acc=0, prev=0; const f=x=>String(+x.toFixed(3));
     S.gradRows.forEach(r=>{ const n=num(r.ret); if(n==null) return; if(v==='cumulative'){ acc+=n; r.ret=f(acc); } else { r.ret=f(n-prev); prev=n; } });
     S.gradEntry=v; mount(); },
-  addRow(){ S.gradRows.push({name:'',open:'',ret:'',lo:'',hi:'',tol:''}); gradBody(); show(); },
-  del(i){ const r=S.gradRows[i]; if ((r.ret!==''||r.lo!==''||r.hi!=='') && !confirm('الصف فيه بيانات. متأكد من حذفه؟')) return; S.gradRows.splice(i,1); gradBody(); show(); },
-  row(i,k,v){ if(k==='open'){ v=cleanNum(v); S.gradRows[i].name=lbl(v); } S.gradRows[i][k]=v; show(); },
+  setSet(key){
+    const set = SIEVESETS.get(key);
+    if (!set) { S.sieveSet = ''; mount(); return; }
+    const cur = S.gradRows.map(r => num(r.open)).filter(v => v != null);
+    const same = cur.length === set.opens.length && set.opens.every(o => cur.some(c => Math.abs(c - o) < 1e-9));
+    const hasData = S.gradRows.some(r => String(r.ret).trim() !== '');
+    if (hasData && !same && !confirm('هتتبدل مناخل جدول التدرج بمجموعة «' + set.label + '». الأوزان على المناخل المشتركة هتفضل زي ما هي، والمناخل اللي مش في المجموعة الجديدة هتتشال بأوزانها. نكمل؟')) { mount(); return; }
+    if (!same) {
+      const keep = {}; S.gradRows.forEach(r => { const o = num(r.open); if (o != null) keep[o] = r; });
+      S.gradRows = set.opens.map(o => { const old = keep[o]; return { name: lbl(o), open: String(o), ret: old ? old.ret : '', lo:'', hi:'', tol:'' }; });
+    }
+    S.sieveSet = key;
+    S.limKey = null;
+    mount();
+    try { D2172.limApply(false); } catch(e){}
+  },
+  addRow(){ S.sieveSet=''; S.gradRows.push({name:'',open:'',ret:'',lo:'',hi:'',tol:''}); gradBody(); show(); },
+  del(i){ S.sieveSet=''; const r=S.gradRows[i]; if ((r.ret!==''||r.lo!==''||r.hi!=='') && !confirm('الصف فيه بيانات. متأكد من حذفه؟')) return; S.gradRows.splice(i,1); gradBody(); show(); },
+  row(i,k,v){ if(k==='open'){ S.sieveSet=''; v=cleanNum(v); S.gradRows[i].name=lbl(v); } S.gradRows[i][k]=v; show(); },
   limApply(force){ const L = window.DESIGN_LIMITS && DESIGN_LIMITS(); const el = g('d21_limname');
     if (!L) { if (el) el.textContent = 'لم يُحدَّد نوع الخلطة في التدرج المجمع'; if (force) alert('اختر نوع الخلطة والحدود من تبويب التدرج المجمع أولًا.'); return; }
     if (el) el.textContent = L.name;
@@ -185,7 +204,7 @@ window.D2172 = {
   preset(v){ S.preset=v; if(!v) return;
     const gi=(getProfile().gradings||{items:{}}).items[v.slice(2)]; if(!gi) return;
     S.gradRows = gi.rows.map(x=>({name:lbl(x.sieve), open:String(x.sieve), ret:'', lo:x.spec&&x.spec[0]!=null?String(x.spec[0]):'', hi:x.spec&&x.spec[1]!=null?String(x.spec[1]):'', tol:''}));
-    mount(); }
+    S.sieveSet=v; mount(); }
 };
 TAB_HOOKS.D2172 = {
   onShow(){ if(!g('d21_res')) mount(); D2172.limApply(false); },

@@ -1,7 +1,7 @@
 /* تبويب 1: التحليل المنخلي للركام — ASTM C136/C136M-25 (ثوابت من assets/data/c136.js) */
 (function(){
 const K = window.ASPH_C136;
-let S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[] };
+let S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' };
 let charts = {};
 const TYPES = { fine:'ركام ناعم', coarse:'ركام خشن', combined:'تدرج مخلوط / مجمّع' };
 
@@ -82,7 +82,10 @@ function html(){
     <div><label>تاريخ الاختبار</label><input type="date" id="c136_date" oninput="C136.top('date',this.value)"></div>
     <div><label>فحص بواسطة</label><input id="c136_tester" oninput="C136.top('tester',this.value)"></div></div></div>
   <div class="section-card p-6 mb-6"><h3 class="text-lg font-bold mb-2">1. قائمة المناخل (موحّدة لكل الخامات)</h3>
-   <p class="a-note">أضف أو احذف منخلًا من هنا، فيتطبق على جدول كل خامة تلقائيًا ليبقى الترتيب موحّدًا. أرقام الفتحات تُدخل من المستخدم أو من إضافة مناخل 9.2، ولا توجد مناخل افتراضية.</p>
+   <p class="a-note">اختر مجموعة المناخل فتتملا أرقام المناخل وحدها، وتكتب الأوزان فقط. وأيضًا يمكنك إضافة منخل أو حذفه يدويًا، فيتطبق على جدول كل خامة تلقائيًا ليبقى الترتيب موحّدًا.</p>
+   <div class="no-print" style="margin-bottom:10px"><label style="display:block;font-weight:700;margin-bottom:4px">مجموعة المناخل</label>
+    <select id="c136_sieveset" onchange="C136.setSet(this.value)" style="width:100%;max-width:560px">${SIEVESETS.selectHtml(S.sieveSet)}</select>
+    <div class="a-note" id="c136_setnote">${SIEVESETS.noteHtml(S.sieveSet)}</div></div>
    <div class="no-print flex gap-2 mb-2 flex-wrap"><button class="tb-btn" onclick="C136.addSieve()">+ إضافة منخل</button><button class="tb-btn" onclick="C136.addSieveFM()">إضافة مناخل معامل النعومة (9.2)</button></div>
    <div id="c136_sieves" style="display:flex;flex-wrap:wrap;gap:8px"></div></div>
   <h3 class="text-lg font-bold mb-2">2. التدرج لكل خامة</h3>
@@ -154,6 +157,8 @@ function limCells(m,mi,ri){
 function render(skipSv){
   document.getElementById('c136_project').value = S.project; document.getElementById('c136_source').value = S.source;
   document.getElementById('c136_date').value = S.date; document.getElementById('c136_tester').value = S.tester;
+  const ssel = document.getElementById('c136_sieveset');
+  if (ssel) { ssel.innerHTML = SIEVESETS.selectHtml(S.sieveSet); const sn = document.getElementById('c136_setnote'); if (sn) sn.innerHTML = SIEVESETS.noteHtml(S.sieveSet); }
   const sv = document.getElementById('c136_sieves'); if (sv && !skipSv) sv.innerHTML = (S.sieves||[]).map((q,i)=>`<div style="display:flex;gap:4px;align-items:center;border:1px solid #334155;border-radius:6px;padding:3px 5px"><input style="width:72px" type="text" inputmode="decimal" dir="ltr" lang="en" value="${esc(q.open)}" placeholder="مم" oninput="this.value=C136.cn(this.value);C136.sv(${i},'open',this.value)"><button class="tb-btn warn" onclick="C136.delSieve(${i})">×</button></div>`).join('') || '<span class="a-note">لا مناخل بعد.</span>';
   const box = document.getElementById('c136_mats');
   Object.values(charts).forEach(c => c.destroy()); charts = {};
@@ -222,14 +227,38 @@ function rpt(mi, m, c, rs, nonConf){
    ${RE.sign('Tested by')}`;
 }
 
+/* تطبيق مجموعة مناخل: تُبنى قائمة المناخل من جديد، وأوزان المناخل المشتركة تفضل في مكانها (حسب الفتحة) */
+function setSieves(opens){
+  const oldByOpen = {};
+  S.materials.forEach((m, mi) => { (m.rows || []).forEach(r => { const o = num(r.open); if (o == null) return; (oldByOpen[o] = oldByOpen[o] || {})[mi] = r; }); });
+  const prev = {}; (S.sieves || []).forEach(q => { const o = num(q.open); if (o != null) prev[o] = q; });
+  S.sieves = opens.map(o => ({ id: (prev[o] && prev[o].id) || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), name: lbl(o), open: String(o) }));
+  S.materials.forEach((m, mi) => {
+    m.rows = S.sieves.map(q => { const o = num(q.open), old = (oldByOpen[o] || {})[mi]; const r = newRow(q.name, q.open); r.mk = q.id;
+      if (old) { r.ret = old.ret == null ? '' : old.ret; r.area = old.area == null ? '' : old.area; } return r; });
+  });
+}
 function applySieves(){ S.materials.forEach(m=>{ S.sieves.forEach(q=>{ if(!m.rows.some(r=>(r.mk||'')===q.id)) m.rows.push(Object.assign(newRow(q.name,q.open),{mk:q.id})); });
   m.rows=m.rows.filter(r=>!r.mk||S.sieves.some(q=>q.id===r.mk)); m.rows.forEach(r=>{ const q=S.sieves.find(x=>x.id===r.mk); if(q){ r.name=q.name; r.open=q.open; } }); }); }
 window.C136 = {
-  addSieve(name,open){ S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(open),open:open==null?'':open}); applySieves(); render(); },
-  addSieveFM(){ K.fmSieves.mm.forEach(o=>{ if(!S.sieves.some(q=>num(q.open)===o)){ const n=K.sieves.names.find(x=>x[1]===o); S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(o),open:o}); } });
+  setSet(key){
+    const set = SIEVESETS.get(key);
+    if (!set) { S.sieveSet = ''; render(); saveTab('C136'); return; }
+    const cur = (S.sieves || []).map(q => num(q.open)).filter(v => v != null);
+    const same = cur.length === set.opens.length && set.opens.every(o => cur.some(c => Math.abs(c - o) < 1e-9));
+    const hasData = S.materials.some(m => (m.rows || []).some(r => String(r.ret).trim() !== '' || String(r.area).trim() !== ''));
+    if (hasData && !same) {
+      if (!confirm('هتتبدل قائمة المناخل بمجموعة «' + set.label + '». أوزان المناخل المشتركة هتفضل زي ما هي، والمناخل اللي مش في المجموعة الجديدة هتتشال بأوزانها. نكمل؟')) { render(); return; }
+    }
+    if (!same) setSieves(set.opens);
+    S.sieveSet = key;
+    render(); saveTab('C136');
+  },
+  addSieve(name,open){ S.sieveSet=''; S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(open),open:open==null?'':open}); applySieves(); render(); },
+  addSieveFM(){ S.sieveSet=''; K.fmSieves.mm.forEach(o=>{ if(!S.sieves.some(q=>num(q.open)===o)){ const n=K.sieves.names.find(x=>x[1]===o); S.sieves.push({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:lbl(o),open:o}); } });
     S.sieves.sort((a,b)=>(num(b.open)||0)-(num(a.open)||0)); applySieves(); render(); },
-  delSieve(i){ const q=S.sieves[i]; const has=S.materials.some(m=>m.rows.some(r=>r.mk===q.id&&r.ret!=='')); if(has&&!confirm('المنخل فيه بيانات في خامة أو أكثر. تحذفه؟')) return; S.sieves.splice(i,1); applySieves(); render(); },
-  sv(i,k,v){ S.sieves[i][k]=v; if(k==='open') S.sieves[i].name=lbl(v); applySieves(); render(true); },
+  delSieve(i){ S.sieveSet=''; const q=S.sieves[i]; const has=S.materials.some(m=>m.rows.some(r=>r.mk===q.id&&r.ret!=='')); if(has&&!confirm('المنخل فيه بيانات في خامة أو أكثر. تحذفه؟')) return; S.sieves.splice(i,1); applySieves(); render(); },
+  sv(i,k,v){ S.sieveSet=''; S.sieves[i][k]=v; if(k==='open') S.sieves[i].name=lbl(v); applySieves(); render(true); },
   cn: cleanNum,
   top(k,v){ S[k]=v; saveTab('C136'); S.materials.forEach((m,mi)=>recalc(mi)); },
   addMat(){ S.materials.push(newMat()); applySieves(); render(); saveTab('C136'); },
@@ -255,13 +284,13 @@ TAB_HOOKS.C136 = {
   onShow(){ if (!document.getElementById('c136_mats')) { document.getElementById('sectionC136').innerHTML = html(); render(); } },
   onProfile(){ if (document.getElementById('c136_mats')) render(); },
   getState(){ return JSON.parse(JSON.stringify(S)); },
-  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[] }, s); if(!S.sieves) S.sieves=[]; fixNames(S.sieves); S.materials.forEach(m=>fixNames(m.rows)); document.getElementById('sectionC136').innerHTML = html(); render(); },
-  reset(){ S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[] }; document.getElementById('sectionC136').innerHTML = html(); render(); },
+  setState(s){ S = Object.assign({ project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' }, s); if(!S.sieves) S.sieves=[]; if(S.sieveSet==null) S.sieveSet=''; fixNames(S.sieves); S.materials.forEach(m=>fixNames(m.rows)); document.getElementById('sectionC136').innerHTML = html(); render(); },
+  reset(){ S = { project:'', source:'', date:'', tester:'', sieves:[], materials:[], sieveSet:'' }; document.getElementById('sectionC136').innerHTML = html(); render(); },
   isDone(){ return S.materials.some(m => { const c = calcMat(m); return c.rows && Object.values(c.rows).some(Boolean); }); },
   /* مثال تجريبي: أرقام توضيحية فقط، وليست نتيجة اختبار فعلية */
   demo(){
     const mk = (open,name,ret) => ({ name:lbl(open), open, ret:String(ret), area:'' });
-    S = { project:'Demo example (not an actual result)', source:'Example', date:new Date().toISOString().slice(0,10), tester:'', materials:[ Object.assign(newMat('Example material'), { type:'fine', A:'500', pan:'', entry:'individual',
+    S = { project:'Demo example (not an actual result)', source:'Example', date:new Date().toISOString().slice(0,10), tester:'', sieveSet:'', materials:[ Object.assign(newMat('Example material'), { type:'fine', A:'500', pan:'', entry:'individual',
       rows:[mk(9.5,'3/8"',0),mk(4.75,'#4',20),mk(2.36,'#8',70),mk(1.18,'#16',100),mk(0.6,'#30',110),mk(0.3,'#50',100),mk(0.15,'#100',60),mk(0.075,'#200',30)] }) ] };
     S.materials[0].pan = '10'; 
     document.getElementById('sectionC136').innerHTML = html(); render();
