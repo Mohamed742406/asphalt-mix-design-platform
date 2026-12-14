@@ -591,11 +591,20 @@ window.DESIGN = {
   tryPct(i,v){ S.try[i].pct = v; tryResults(); saveTab('Design'); },
   tryDel(i){ S.try.splice(i,1); tryRender(); saveTab('Design'); },
   tryGrade(v){ S.tryGrade = v; tryRender(); saveTab('Design'); },
-  /* تصدير نتايج التجربة لملف إكسل: نسب الخامات + جدول المناخل (مجمّع، أدنى، أقصى، الحالة) */
+  /* تصدير نتايج التجربة لملف إكسل بمعادلات: تغيير نسبة أي خامة يحدّث المجمّع والحالة لوحده */
   async tryExcel(){
     if (!(await window.ensureExcelJS())) { alert('مكتبة الإكسيل غير محمّلة.'); return; }
-    const { act, total, rows, pj } = tryCalc();
-    if (!act.length) { alert('أدخل نسبة لكل مادة مشمولة في التجربة أولًا.'); return; }
+    const passOf = (m, k) => { const e = Object.entries(m.pass || {}).find(([ek]) => key(ek) === k); return e ? num(e[1]) : null; };
+    const shown = (S.try || []).map(it => ({ it, m:tryMat(it.name) })).filter(x => x.it.on && x.m && Object.keys(x.m.pass || {}).length);
+    if (!shown.length) { alert('مفيش مواد مشمولة في التجربة — اختر المواد أولًا.'); return; }
+    const { pj } = tryCalc();
+    const map = new Map();
+    const push = (k, sieve, spec) => { if (k && !map.has(k)) map.set(k, { k, sieve, spec:spec || null }); };
+    if (pj) Object.keys(pj.rows).forEach(k => push(key(k), k, pj.rows[k]));
+    else specRows().rows.forEach(r => push(key(r.sieve), r.sieve, r.spec));
+    shown.forEach(x => Object.keys(x.m.pass || {}).forEach(k0 => push(key(k0), k0)));
+    const rowList = [...map.values()].sort((a, b) => parseFloat(b.k) - parseFloat(a.k));
+
     const HDR = 'FF3A5A8C', CALC = 'FFFFF6CC', CALCF = 'FF7A5C00', IN = 'FFE8F5E9', OUT = 'FFFDE7E7';
     const wb = new ExcelJS.Workbook();
     const sh = wb.addWorksheet('Combined Gradation', { views:[{ rightToLeft:true }] });
@@ -603,40 +612,74 @@ window.DESIGN = {
     const sty = (c, o) => { c.font = { bold:!!o.bold, color:{ argb:o.font || 'FF1A1A1A' }, name:'Segoe UI', size:o.size || 11 };
       c.alignment = { vertical:'middle', horizontal:o.align || 'right', wrapText:true }; c.border = bord;
       if (o.fill) c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:o.fill } }; };
+    const L = i => String.fromCharCode(65 + i); // A, B, C ... (أقصى 12 عمود)
+    const n = shown.length;
     let r = 1;
-    sh.mergeCells(r, 1, r, 6); let c1 = sh.getCell(r, 1);
+    sh.mergeCells(r, 1, r, 3 + n); let c1 = sh.getCell(r, 1);
     c1.value = 'التدرج المجمع — نتايج التجربة / Combined Gradation — trial results';
     sty(c1, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center', size:13 }); r++;
+    const total0 = shown.reduce((a, x) => a + (num(x.it.pct) || 0), 0);
     const info = [['المشروع / Project', S.project || '-'], ['رقم الخلطة / Mix No.', S.sample || '-'], ['التاريخ / Date', S.date || '-'],
       ['حدود التدرج / Grading limits', pj ? pj.name + ' — جدول صورة المشروع' : (S.gradingKey ? RE.gradingLabel(current()) : 'لا حدود مختارة')],
-      ['مجموع النسب / Total ratio', total.toFixed(2) + '%' + (Math.abs(total - 100) > 1e-6 ? ' — حُسب الناتج بالتناسب / scaled to 100%' : '')]];
-    info.forEach(([k, v]) => { sh.getCell(r, 1).value = k; sty(sh.getCell(r, 1), { bold:true }); sh.mergeCells(r, 2, r, 6); sh.getCell(r, 2).value = v; sty(sh.getCell(r, 2), {}); r++; });
+      ['ملاحظة / Note', 'الشيت بمعادلات: غيّر نسبة أي خامة في جدول النسب فتتحدّث نسب المار المجمّعة والحالة تلقائيًا.']];
+    info.forEach(([k, v]) => { sh.mergeCells(r, 1, r, 2); sh.getCell(r, 1).value = k; sty(sh.getCell(r, 1), { bold:true });
+      sh.mergeCells(r, 3, r, 3 + n); sh.getCell(r, 3).value = v; sty(sh.getCell(r, 3), {}); r++; });
     r++;
-    sh.mergeCells(r, 1, r, 6); const hm = sh.getCell(r, 1); hm.value = 'نسب الخامات / Material ratios';
+    /* جدول النسب: كل مادة مشمولة، ونسبتها تبقى فاضية لو المستخدم ماكتبهاش */
+    const hMat = r; sh.mergeCells(r, 1, r, 3 + n); const hm = sh.getCell(r, 1); hm.value = 'نسب الخامات / Material ratios';
     sty(hm, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); r++;
-    ['المادة / Material', 'النسبة % / Ratio'].forEach((t, i) => { const c = sh.getCell(r, i + 1); c.value = t; sty(c, { bold:true, fill:CALC, font:CALCF, align:'center' }); });
-    r++;
-    act.forEach(x => { sh.getCell(r, 1).value = (x.m && x.m.label) || x.it.name; sty(sh.getCell(r, 1), {});
-      sh.getCell(r, 2).value = Number(x.pct); sty(sh.getCell(r, 2), { align:'center' }); r++; });
-    r++;
-    sh.mergeCells(r, 1, r, 6); const ht = sh.getCell(r, 1); ht.value = 'نتايج التدرج / Gradation results';
+    const rHead = r;
+    sh.getCell(r, 1).value = 'المادة / Material'; sty(sh.getCell(r, 1), { bold:true, fill:CALC, font:CALCF, align:'center' });
+    sh.getCell(r, 2).value = 'النسبة % / Ratio'; sty(sh.getCell(r, 2), { bold:true, fill:CALC, font:CALCF, align:'center' }); r++;
+    const rFirst = r;
+    shown.forEach(x => { sh.getCell(r, 1).value = (x.m && x.m.label) || x.it.name; sty(sh.getCell(r, 1), {});
+      const pv = num(x.it.pct); if (pv != null) { sh.getCell(r, 2).value = pv; sh.getCell(r, 2).numFmt = '0.##'; } sty(sh.getCell(r, 2), { align:'center' }); r++; });
+    const rLast = r - 1;
+    sh.getCell(r, 1).value = 'المجموع / Total'; sty(sh.getCell(r, 1), { bold:true, fill:CALC, font:CALCF });
+    const totCell = sh.getCell(r, 2); totCell.value = { formula: 'SUM(B' + rFirst + ':B' + rLast + ')' }; sty(totCell, { bold:true, align:'center', fill:CALC, font:CALCF });
+    r += 2;
+    /* جدول النتايج */
+    sh.mergeCells(r, 1, r, 5 + n); const ht = sh.getCell(r, 1); ht.value = 'نتايج التدرج / Gradation results';
     sty(ht, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); r++;
-    const head = ['المنخل (مم) / Sieve', ...act.map(x => ((x.m && x.m.label) || x.it.name) + ' ' + x.it.pct + '%'), '% مار مجمّع / Combined % passing', 'أدنى / Min', 'أقصى / Max', 'الحالة / Status'];
+    const head = ['المنخل (مم) / Sieve'].concat(shown.map(x => ((x.m && x.m.label) || x.it.name)))
+      .concat(['% مار مجمّع / Combined % passing', 'أدنى / Min', 'أقصى / Max', 'الحالة / Status']);
     head.forEach((t, i) => { const c = sh.getCell(r, i + 1); c.value = t; sty(c, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' }); });
+    /* عنوان عمود كل مادة معادلة: اسم المادة + نسبتها الحالية، فيتحدّث لو غيّر النسبة */
+    shown.forEach((x, i) => {
+      const nm = String(((x.m && x.m.label) || x.it.name)).replace(/"/g, '""');
+      const rc = '$B$' + (rFirst + i);
+      const c = sh.getCell(r, 2 + i);
+      c.value = { formula: 'IF(' + rc + '="","' + nm + '","' + nm + ' "&TEXT(' + rc + ',"0.##")&"%")' };
+      sty(c, { bold:true, font:'FFFFFFFF', fill:HDR, align:'center' });
+    });
+    const colMatFirst = 1, colMatLast = n;                 // B .. (n+1) صفرية الفهرسة
+    const colComb = n + 1, colMin = n + 2, colMax = n + 3, colSt = n + 4; // صفرية الفهرسة
     r++;
-    rows.forEach(row2 => { sh.getCell(r, 1).value = Number(row2.r.sieve) || row2.r.sieve; sty(sh.getCell(r, 1), { align:'center' });
-      row2.cells.forEach((v, i) => { sh.getCell(r, 2 + i).value = v == null ? '-' : Number(v.toFixed(1)); sty(sh.getCell(r, 2 + i), { align:'center' }); });
-      const cc = sh.getCell(r, 2 + act.length); cc.value = row2.comb == null ? '-' : Number(row2.comb.toFixed(1)); sty(cc, { bold:true, fill:CALC, font:CALCF, align:'center' });
-      sh.getCell(r, 3 + act.length).value = row2.lim && row2.lim.lo != null ? row2.lim.lo : '-';
-      sh.getCell(r, 4 + act.length).value = row2.lim && row2.lim.hi != null ? row2.lim.hi : '-';
-      sty(sh.getCell(r, 3 + act.length), { align:'center' }); sty(sh.getCell(r, 4 + act.length), { align:'center' });
-      const stc = sh.getCell(r, 5 + act.length);
-      stc.value = row2.st === 'in' ? 'داخل الحد / within' : (row2.st === 'out' ? 'خارج الحد / outside' : (row2.miss.length ? 'ناقص / missing' : '—'));
-      sty(stc, { align:'center', bold:row2.st !== '-', fill:row2.st === 'in' ? IN : (row2.st === 'out' ? OUT : null) });
-      r++; });
-    for (let i = 1; i <= 6 + act.length; i++) sh.getColumn(i).width = i === 1 ? 18 : 16;
+    const rFirstRes = r;
+    rowList.forEach(rw => {
+      sh.getCell(r, 1).value = Number(rw.sieve) || rw.sieve; sty(sh.getCell(r, 1), { align:'center' });
+      shown.forEach((x, i) => { const v = passOf(x.m, rw.k);
+        if (v != null) { const c = sh.getCell(r, 2 + i); c.value = Number(v.toFixed(1)); c.numFmt = '0.0'; }
+        sty(sh.getCell(r, 2 + i), { align:'center' }); });
+      const ratioRng = '$B$' + rFirst + ':$B$' + rLast;                          // عمود النسب
+      const passCells = shown.map((x, i) => L(1 + i) + r);                       // خلايا المار في هذا السطر (العمود B هو أول مادة)
+      const prod = shown.map((x, i) => '($B$' + (rFirst + i) + '*' + passCells[i] + ')').join('+');
+      const missing = shown.map((x, i) => 'AND($B$' + (rFirst + i) + '>0,' + passCells[i] + '="")').join(',');
+      const comb = sh.getCell(r, 2 + n);
+      comb.value = { formula: 'IF(OR(' + missing + '),"ناقص",IFERROR((' + prod + ')/SUM(' + ratioRng + '),""))' };
+      comb.numFmt = '0.0'; sty(comb, { bold:true, fill:CALC, font:CALCF, align:'center' });
+      const cmin = sh.getCell(r, 3 + n); if (rw.spec && rw.spec[0] != null) { cmin.value = rw.spec[0]; cmin.numFmt = '0.#'; } sty(cmin, { align:'center' });
+      const cmax = sh.getCell(r, 4 + n); if (rw.spec && rw.spec[1] != null) { cmax.value = rw.spec[1]; cmax.numFmt = '0.#'; } sty(cmax, { align:'center' });
+      const st = sh.getCell(r, 5 + n);
+      const CB = L(colComb) + r, MN = L(colMin) + r, MX = L(colMax) + r;
+      st.value = { formula: 'IF(' + CB + '="","—",IF(' + CB + '="ناقص","ناقص",IF(AND(OR(' + MN + '="",' + CB + '>=' + MN + '),OR(' + MX + '="",' + CB + '<=' + MX + ')),"داخل الحد","خارج الحد")))' };
+      sty(st, { align:'center', bold:true });
+      r++;
+    });
+    for (let i = 1; i <= 6 + n; i++) sh.getColumn(i).width = i === 1 ? 20 : 16;
+    sh.pageSetup = { orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{ left:0.3, right:0.3, top:0.4, bottom:0.4, header:0.2, footer:0.2 } };
     const buf = await wb.xlsx.writeBuffer();
-    const nm = 'Combined-Gradation' + (S.sample ? '-' + String(S.sample).replace(/[\/:*?"<>|]/g, '-') : '') + (S.date ? '-' + S.date : '');
+    const nm = 'Combined-Gradation' + (S.sample ? '-' + String(S.sample).replace(/[\\/:*?"<>|]/g, '-') : '') + (S.date ? '-' + S.date : '');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     a.download = nm + '.xlsx'; a.click();
